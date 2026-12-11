@@ -1,6 +1,6 @@
 <?php
 /**
- * ClubHub v1.0.0 - /api/audit.php
+ * Orbit v1.0.0 - /api/audit.php
  * Admin only : consulte l'historique d'audit avec filtres
  */
 require_once __DIR__ . '/config/db.php';

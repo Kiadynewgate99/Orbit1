@@ -41,7 +41,6 @@
 
   <div class="app-shell-mount"></div>
 
-  <script src="js/data.js"></script>
   <script src="js/api.js?v=4"></script>
   <script src="js/app.js"></script>
   <script>
@@ -49,7 +48,21 @@
 
     let allEvents = [];
     let allClubs = [];
+    let eventsPage = 0;
+    let eventsTotal = 0;
+    const EVENTS_PER_PAGE = 24;
+
+    async function loadMoreEvents() {
+      try {
+        const r = await ClubHubAPI.events({ per_page: EVENTS_PER_PAGE, page: eventsPage + 1 });
+        eventsTotal = r.total || 0;
+        eventsPage += 1;
+        allEvents = allEvents.concat(r.data || []);
+      } catch (e) { ClubHub.toast('Erreur', e.message, 'error'); }
+      renderEvents();
+    }
     let myEventIds = [];
+    let myPresenceByEvent = {}; // eventId -> presence_id (requis pour DELETE presences.php?id=)
 
     const params = new URLSearchParams(window.location.search);
     const highlightEventId = params.get('id') || null;
@@ -57,17 +70,26 @@
     async function initEvents() {
       try {
         const [eventsRes, clubsRes] = await Promise.all([
-          ClubHubAPI.events(),
-          ClubHubAPI.clubs(),
+          ClubHubAPI.events({ per_page: EVENTS_PER_PAGE, page: 1 }),
+          ClubHubAPI.clubs({ per_page: 50 }),
         ]);
         allEvents = eventsRes.data || [];
+        eventsTotal = eventsRes.total || 0;
+        eventsPage = 1;
         allClubs = clubsRes.data || [];
       } catch (e) {
-        allEvents = CLUBHUB.EVENTS;
-        allClubs = CLUBHUB.CLUBS;
+        allEvents = [];
+        allClubs = [];
+        ClubHub.toast('Erreur', 'Impossible de charger les evenements (backend indisponible).', 'error');
       }
       const u = ClubHub.Auth.current();
       myEventIds = u?.events || [];
+      try {
+        const mine = await ClubHubAPI.myEvents();
+        myPresenceByEvent = {};
+        (mine.data || []).forEach(r => { myPresenceByEvent[r.id] = r.presence_id; });
+        myEventIds = Object.keys(myPresenceByEvent).map(Number);
+      } catch (e) { /* pas connecte ou backend down : fallback local ci-dessus */ }
       renderEvents();
       renderMiniCalendar();
     }
@@ -81,7 +103,7 @@
             <div class="text-muted" style="font-size: var(--fs-sm); margin-top: 2px;" id="events-soon">${allEvents.filter(e => (e.registered || 0) > (e.capacity || 50) * 0.7).length} bientôt complets</div>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-secondary btn-sm" onclick="ClubHub.toast('Export ICS bientôt disponible','','info')">Exporter (.ics)</button>
+            <button class="btn btn-secondary btn-sm" onclick="ClubHubAPI.exportIcs()">Exporter (.ics)</button>
           </div>
         </div>
       </div>
@@ -114,6 +136,7 @@
       <div class="grid" style="grid-template-columns: 2fr 1fr; gap: var(--s-5);">
         <div>
           <div id="events-container"></div>
+          <div style="text-align:center; margin-top: var(--s-4);"><button class="btn btn-secondary" id="events-more" onclick="loadMoreEvents()" style="display:none;">Charger plus d'événements</button></div>
         </div>
 
         <div>
@@ -217,6 +240,8 @@
       const soonEl = document.getElementById('events-soon');
       if (totalEl) totalEl.textContent = list.length + ' événement' + (list.length > 1 ? 's' : '') + ' planifié' + (list.length > 1 ? 's' : '');
       if (soonEl) soonEl.textContent = list.filter(e => (e.registered || 0) > (e.capacity || 50) * 0.7).length + ' bientôt complets';
+      const moreBtn = document.getElementById('events-more');
+      if (moreBtn) moreBtn.style.display = allEvents.length < eventsTotal ? '' : 'none';
 
       if (list.length === 0) {
         container.innerHTML = `<div class="empty"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="4" width="18" height="18" rx="2"/></svg></div><div class="empty-title">Aucun événement trouvé</div><div class="empty-text">Modifiez vos filtres.</div></div>`;
@@ -224,7 +249,7 @@
       }
 
       container.innerHTML = list.map(evt => {
-        const club = allClubs.find(c => c.id == evt.club_id) || CLUBHUB.CLUBS.find(c => c.id == evt.club_id) || { name: 'Club inconnu', color: '#ff4502' };
+        const club = allClubs.find(c => c.id == evt.club_id) || { name: evt.club_name || 'Club inconnu', color: evt.club_color || '#ff4502' };
         const fillRate = Math.round(((evt.registered || 0) / (evt.capacity || 50)) * 100);
         const isFull = (evt.registered || 0) >= (evt.capacity || 999);
         const evtId = evt.id || evt.club_id + '-' + evt.date;
@@ -240,16 +265,16 @@
               </div>
               <div class="event-row-content">
                 <div class="flex items-center gap-2" style="margin-bottom: 4px;">
-                  <span class="badge badge-orange">${evt.type || 'Événement'}</span>
+                  <span class="badge badge-orange">${ClubHub.escapeHtml(evt.type || 'Événement')}</span>
                   ${fillRate > 80 ? '<span class="badge badge-amber" style="background: var(--lime);">Bientôt complet</span>' : ''}
                   ${isFull ? '<span class="badge" style="background: var(--red); color: var(--white);">Complet</span>' : ''}
                 </div>
-                <div class="event-title">${evt.title}</div>
+                <div class="event-title">${ClubHub.escapeHtml(evt.title)}</div>
                 <div class="event-meta">
-                  <span class="event-meta-item">${club.name}</span>
+                  <span class="event-meta-item">${ClubHub.escapeHtml(club.name)}</span>
                   <span class="event-meta-item">${evt.registered || 0}/${evt.capacity || '?'} inscrits</span>
                 </div>
-                ${evt.description ? `<p style="font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 4px;">${evt.description}</p>` : ''}
+                ${evt.description ? `<p style="font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 4px;">${ClubHub.escapeHtml(evt.description)}</p>` : ''}
               </div>
             </div>
             <div style="padding: var(--s-4); display: flex; align-items: center; gap: var(--s-3); flex-direction: column; justify-content: center;">
@@ -268,22 +293,34 @@
       }).join('');
     };
 
-    function handleSubscribe(evtId) {
+    async function handleSubscribe(evtId) {
       const u = ClubHub.Auth.current();
       if (!u) { ClubHub.toast('Connexion requise', '', 'warning'); setTimeout(() => window.location.href = 'login.html', 1200); return; }
-      if (!myEventIds.includes(evtId)) myEventIds.push(evtId);
-      const userData = { ...u, events: myEventIds };
-      ClubHub.STORAGE.set('current_user', userData);
-      ClubHub.toast('Inscription confirmée', 'Rappel 24h avant', 'success');
+      try {
+        const res = await ClubHubAPI.registerEvent(evtId);
+        myPresenceByEvent[evtId] = res.data?.id;
+        if (!myEventIds.includes(evtId)) myEventIds.push(evtId);
+        const evt = allEvents.find(e => e.id === evtId);
+        if (evt && !res.data?.already_registered) evt.registered = (evt.registered || 0) + 1;
+        ClubHub.toast('Inscription confirmée', 'Rappel 24h avant', 'success');
+      } catch (e) {
+        ClubHub.toast('Erreur', e.message, 'error');
+      }
       renderEvents();
     }
 
-    function handleUnsubscribe(evtId) {
-      const u = ClubHub.Auth.current();
-      myEventIds = myEventIds.filter(e => e !== evtId);
-      const userData = { ...u, events: myEventIds };
-      ClubHub.STORAGE.set('current_user', userData);
-      ClubHub.toast('Désinscription', '', 'info');
+    async function handleUnsubscribe(evtId) {
+      const presenceId = myPresenceByEvent[evtId];
+      try {
+        if (presenceId) await ClubHubAPI.unregisterEvent(presenceId);
+        delete myPresenceByEvent[evtId];
+        myEventIds = myEventIds.filter(e => e !== evtId);
+        const evt = allEvents.find(e => e.id === evtId);
+        if (evt) evt.registered = Math.max(0, (evt.registered || 0) - 1);
+        ClubHub.toast('Désinscription', '', 'info');
+      } catch (e) {
+        ClubHub.toast('Erreur', e.message, 'error');
+      }
       renderEvents();
     }
 

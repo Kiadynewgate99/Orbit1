@@ -7,21 +7,36 @@ ini_set('log_errors', '1');
 // Production : utiliser variables d'environnement
 // Dev local : remplir ci-dessous
 // =====================================================
-define('DB_HOST', getenv('CLUBHUB_DB_HOST') ?: 'localhost');
-define('DB_NAME', getenv('CLUBHUB_DB_NAME') ?: 'clubhub');
-define('DB_USER', getenv('CLUBHUB_DB_USER') ?: 'root');
-define('DB_PASS', getenv('CLUBHUB_DB_PASS') ?: '');
+define('DB_HOST', getenv('CLUBHUB_DB_HOST') ?: (getenv('ORBIT_DB_HOST') ?: 'localhost'));
+define('DB_NAME', getenv('CLUBHUB_DB_NAME') ?: (getenv('ORBIT_DB_NAME') ?: 'orbit'));
+define('DB_USER', getenv('CLUBHUB_DB_USER') ?: (getenv('ORBIT_DB_USER') ?: 'root'));
+define('DB_PASS', getenv('CLUBHUB_DB_PASS') !== false ? getenv('CLUBHUB_DB_PASS') : (getenv('ORBIT_DB_PASS') ?: ''));
 
 // =====================================================
 // JWT / Auth
 // =====================================================
-define('JWT_SECRET', getenv('CLUBHUB_JWT_SECRET') ?: 'change-me-in-prod-this-is-a-demo-secret-key');
+// Secret uniquement depuis l'environnement (aucun defaut connu). Non utilise
+// actuellement (tokens opaques en BDD), reserve pour une future migration JWT.
+define('JWT_SECRET', getenv('CLUBHUB_JWT_SECRET') ?: '');
 define('TOKEN_TTL', 60 * 60 * 24); // 24h
 
 // =====================================================
 // CORS
 // =====================================================
-define('ALLOWED_ORIGIN', getenv('CLUBHUB_ALLOWED_ORIGIN') ?: '*');
+// Vide par defaut = meme origine uniquement (pas d'en-tetes CORS emis).
+// En dev multi-origines, definir CLUBHUB_ALLOWED_ORIGIN=https://app.example.com
+define('ALLOWED_ORIGIN', getenv('CLUBHUB_ALLOWED_ORIGIN') ?: (getenv('ORBIT_ALLOWED_ORIGIN') ?: ''));
+
+// Secret partage pour les derivations (codes de presence).
+// En production (ORBIT_ENV=production), CLUBHUB_JWT_SECRET est obligatoire.
+function orbit_secret(): string {
+    $secret = getenv('CLUBHUB_JWT_SECRET') ?: (getenv('ORBIT_JWT_SECRET') ?: '');
+    if ($secret !== '') return $secret;
+    if (getenv('ORBIT_ENV') === 'production') {
+        throw new RuntimeException('CLUBHUB_JWT_SECRET requis en production');
+    }
+    return hash('sha256', DB_NAME . '|' . DB_USER . '|orbit-presence-dev');
+}
 
 // =====================================================
 // Connexion PDO (singleton)
@@ -44,10 +59,13 @@ function db(): PDO {
 // =====================================================
 function send_headers(): void {
     header('Content-Type: application/json; charset=utf-8');
-    header('Access-Control-Allow-Origin: ' . ALLOWED_ORIGIN);
-    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization');
-    header('Access-Control-Allow-Credentials: true');
+    if (ALLOWED_ORIGIN !== '') {
+        header('Access-Control-Allow-Origin: ' . ALLOWED_ORIGIN);
+        header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+        header('Access-Control-Allow-Headers: Content-Type, Authorization');
+        header('Access-Control-Allow-Credentials: true');
+        header('Vary: Origin');
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
         http_response_code(204);
         exit;
@@ -67,8 +85,8 @@ function json_err(string $message, int $code = 400, array $extra = []): void {
     json_out(['ok' => false, 'error' => $message] + $extra, $code);
 }
 
-function json_ok($data = null, array $meta = []): void {
-    json_out(['ok' => true, 'data' => $data] + $meta);
+function json_ok($data = null, array $meta = [], int $code = 200): void {
+    json_out(['ok' => true, 'data' => $data] + $meta, $code);
 }
 
 function input_json(): array {

@@ -1,6 +1,6 @@
 <?php
 /**
- * ClubHub v1.0.0 - POST /api/register.php
+ * Orbit v1.0.0 - POST /api/register.php
  * Inscription libre (etudiant uniquement)
  * Body: { matricule, name, email, password, filiere, niveau, hobbies:[] }
  */
@@ -73,8 +73,9 @@ try {
 
     audit($id, 'REGISTER', 'user', $id);
 
+    $clubsActifs = (int)db()->query('SELECT COUNT(*) FROM clubs WHERE status = "active"')->fetchColumn();
     db()->prepare('INSERT INTO notifications (user_id, kind, icon, title, message) VALUES (?,?,?,?,?)')
-        ->execute([$id, 'system', '★', 'Bienvenue sur Orbit', 'Votre compte a ete cree. Decouvrez les 12 clubs actifs.']);
+        ->execute([$id, 'system', '★', 'Bienvenue sur Orbit', 'Votre compte a ete cree. Decouvrez les ' . $clubsActifs . ' clubs actifs.']);
 
     $token = token_generate($id);
     db()->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$id]);
@@ -88,5 +89,6 @@ try {
 
     json_ok(['token' => $token, 'user' => $u], [], 201);
 } catch (Exception $e) {
-    json_err('Erreur serveur: ' . $e->getMessage(), 500);
+    error_log('Orbit register error: ' . $e->getMessage());
+    json_err('Erreur serveur interne', 500);
 }

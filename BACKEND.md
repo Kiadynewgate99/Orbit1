@@ -1,7 +1,7 @@
-# ClubHub v1.0.0 — Backend PHP/MySQL
+# Orbit — Backend PHP/MySQL
 
 ## Stack
-- PHP 7.4+ (PDO, JSON, password_hash, random_bytes)
+- PHP 8.1+ (PDO, JSON, password_hash, random_bytes)
 - MySQL 5.7+ / MariaDB 10.3+
 - Apache (`.htaccess`) ou tout serveur supportant PHP
 
@@ -9,36 +9,31 @@
 
 ```bash
 # 1. Copier le projet dans le repertoire web
-cp -r clubhub-v2/ /xampp/htdocs/clubhub
+cp -r orbit/ /xampp/htdocs/orbit
 
 # 2. Demarrer Apache + MySQL depuis XAMPP
 
-# 3. Creer la base
+# 3. Creer la base (schema seul : aucune donnee de demonstration livree)
 mysql -u root -p < database/schema.sql
-mysql -u root -p clubhub < database/seed.sql
 
-# 4. Configurer la connexion
-cp api/config/db.php api/config/db.local.php
-# editer db.local.php avec vos identifiants MySQL
-# OU definir les variables d'environnement :
+# 3b. Premier compte administrateur (CLI uniquement)
+php scripts/create-admin.php ADMIN admin@univ.mg 'mot-de-passe-fort' 'Admin Orbit'
+
+# 4. Configurer la connexion via variables d'environnement (voir .env.example) :
 export CLUBHUB_DB_HOST=localhost
-export CLUBHUB_DB_NAME=clubhub
+export CLUBHUB_DB_NAME=orbit
 export CLUBHUB_DB_USER=root
 export CLUBHUB_DB_PASS=
 export CLUBHUB_JWT_SECRET=your-secret-key
 
 # 5. Tester l'API
-curl http://localhost/clubhub/api/health
+curl http://localhost/orbit/api/health
 # -> {"ok":true,"data":{"service":"ClubHub API","version":"1.0.0","status":"ok"}}
 ```
 
-## Comptes de demonstration
+## Comptes
 
-| Role  | Matricule | Mot de passe | Email        |
-|-------|-----------|--------------|--------------|
-| Etudiant   | MA  | demo1234 | mika@u.fr   |
-| Manager    | SA  | demo1234 | sarah@u.fr  |
-| Admin      | HR  | demo1234 | hery@u.fr   |
+Aucun compte n'est fourni : creez le premier administrateur avec `scripts/create-admin.php`, puis laissez les utilisateurs s'inscrire via `register.html`. Un administrateur peut promouvoir un compte en manager et l'assigner a un club via `PUT /api/users`.
 
 ## Endpoints
 
@@ -63,11 +58,31 @@ curl http://localhost/clubhub/api/health
 | GET     | /api/notifications               | Mes notifications                    | x    |
 | POST    | /api/notifications?read_all=1    | Tout marquer comme lu                | x    |
 | GET     | /api/stats                       | Statistiques globales / par club     | x    |
+| GET     | /api/presences?my=1 / ?event_id= | Mes events / inscrits d'un event     | x    |
+| POST    | /api/presences                   | S'inscrire a un event                | x    |
+| PUT     | /api/presences                   | Marquer present/absent/late          | manager+ |
+| DELETE  | /api/presences?id=X              | Se desinscrire d'un event            | x    |
+| PUT     | /api/events?id=5                 | Modifier un event                    | manager+ |
+| PUT     | /api/me                          | Modifier son profil (name, hobbies, accessibilite...) | x |
+| DELETE  | /api/me                          | Desactiver son compte                | x    |
+| GET     | /api/users?q=&role=              | Liste utilisateurs paginee           | admin |
+| PUT     | /api/users?id=X                  | Role / activation d'un utilisateur   | admin |
+| POST    | /api/users?action=reset_password&id=X | Mot de passe temporaire          | admin |
+| GET     | /api/recommend                   | Clubs recommandes (cosinus hobbies)  | x    |
+| GET     | /api/club_members?club_id=X      | Membres + taux de presence           | x    |
+| GET     | /api/search?q=                   | Recherche clubs/events               | -    |
+| GET     | /api/export?type=...             | Export CSV / rapport club            | x    |
+| POST    | /api/import                      | Import CSV clubs ou users            | manager+ |
+| POST    | /api/upload                      | Upload avatar/logo (images)          | x    |
+| GET     | /api/audit                       | Journal d'audit filtre               | admin |
 
 ## Securite
 
 - Mots de passe : `password_hash` (bcrypt)
 - Tokens : 64 chars hex stockes en BDD, expiration 24h
+- Uploads : images uniquement (validation MIME), noms aleatoires, execution PHP interdite dans `uploads/`
+- `api/setup.php` : CLI uniquement (403 sur le web)
+- Codes de presence : HMAC par (event, user), listes reservees manager/admin (`GET /api/presences?codes=1`)
 - Cookie httpOnly + SameSite=Lax (anti-XSS / CSRF)
 - Toutes les requetes SQL en requetes preparees (anti-injection)
 - Headers CORS restrictifs (a configurer en prod)
@@ -75,20 +90,9 @@ curl http://localhost/clubhub/api/health
 
 ## Branchement cote front
 
-Le fichier `js/api.js` detecte automatiquement le mode :
-- Mode **mock** (defaut) : utilise `data.js` (statique, 0 serveur)
-- Mode **API** : parle au backend PHP
-
-Pour basculer en mode API :
-```js
-localStorage.setItem('clubhub_api_mode', 'live');
-// ou ajouter ?api=live dans l'URL
-```
-
-Le code existant (login, dashboard, clubs, etc.) continue de marcher
-grace au fallback mock. Pour brancher les actions reelles
-(joindre un club, creer un event), il suffit d'appeler
-`ClubHubAPI.joinClub(id)` au lieu de muter `CLUBHUB.CLUBS`.
+Le front (`js/api.js`) appelle directement l'API PHP (`api/*.php`) :
+aucun mode mock ni donnee statique. `js/app.js` ne contient que des
+utilitaires d'interface (icones SVG, theme, navigation, toasts).
 
 ## Schema BDD
 
@@ -110,6 +114,23 @@ grace au fallback mock. Pour brancher les actions reelles
 - Hash bcrypt pour mots de passe
 - Tokens aleatoires 64 chars (random_bytes)
 - Audit log automatique sur chaque action
+
+## Tache planifiee : rappels de presence
+
+```cron
+0 18 * * * php /chemin/vers/Orbit1/scripts/reminders.php
+```
+Envoie un rappel J-1 aux inscrits (une seule fois par evenement/personne) et
+passe en `absent` les inscrits des evenements passes non scannes. CLI uniquement
+(`scripts/.htaccess` bloque aussi l'acces web).
+
+## Tests
+
+```bash
+mysql -u root -p < database/schema.sql
+php -S 127.0.0.1:8099 -t .
+ORBIT_ADMIN_MATRICULE=ADMIN ORBIT_ADMIN_PASSWORD=... python3 tests/smoke.py
+```
 
 ## Production checklist
 

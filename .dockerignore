@@ -1,0 +1,9 @@
+.git
+.env
+uploads/*
+!uploads/.htaccess
+backups/
+__pycache__/
+tests/__pycache__/
+*.pyc
+scripts/reminders.lock

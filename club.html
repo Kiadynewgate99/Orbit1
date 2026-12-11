@@ -63,47 +63,49 @@
 
   <div class="app-shell-mount"></div>
 
-  <script src="js/data.js"></script>
   <script src="js/api.js?v=4"></script>
   <script src="js/app.js"></script>
   <script>
     window.addEventListener('load', () => ClubHub.hideLoader());
 
 const params = new URLSearchParams(window.location.search);
-    const clubId = params.get('id') || 'club-001';
+    const clubId = params.get('id');
     const user = ClubHub.Auth.current();
 
-    const localFallback = CLUBHUB.CLUBS.find(c => c.id === clubId || String(c.id) === String(clubId)) || CLUBHUB.CLUBS[0];
-
-    let club = localFallback;
+    let club = null;
     let realMembers = null;
+    let clubApiEvents = [];
     let isResponsible = false;
 
     async function loadClub() {
+      if (!clubId) {
+        ClubHub.renderShell({ active: 'clubs', role: 'student', content: '<div class="card"><h2>Club introuvable</h2><p>Aucun identifiant de club fourni. <a href="clubs.html">Retour à l\'annuaire</a></p></div>' });
+        return;
+      }
       try {
         const r = await ClubHubAPI.club(clubId);
         if (r && r.data) {
           const apiData = r.data;
           club = {
-            ...localFallback,
             ...apiData,
-            activities: apiData.activities || localFallback.activities || [],
-            tags: apiData.tags || localFallback.tags || [],
-            members: apiData.members_count || localFallback.members || 0,
-            events: apiData.events_count || localFallback.events || 0,
-            founded: localFallback.founded || new Date(apiData.created_at || Date.now()).getFullYear(),
-            president: apiData.president || localFallback.president || '',
-            email: apiData.email || localFallback.email || '',
-            location: apiData.room || localFallback.location || '',
-            meeting: localFallback.meeting || '',
-            logo: apiData.logo || localFallback.logo || null,
-            responsible_id: apiData.responsible_id || localFallback.responsible_id || null,
+            tags: apiData.tags || [],
+            members: apiData.members_count || 0,
+            president: apiData.president || '',
+            location: apiData.room || '',
+            longDescription: apiData.long_desc || apiData.short_desc || '',
+            logo: apiData.logo || null,
+            responsible_id: apiData.responsible_id || null,
           };
           realMembers = Array.isArray(apiData.members) ? apiData.members : null;
+          try {
+            const evRes = await ClubHubAPI.events({ club_id: apiData.id });
+            clubApiEvents = evRes.data || [];
+            club.events = clubApiEvents.length;
+          } catch (e) { clubApiEvents = []; }
         }
       } catch (e) {
-        club = localFallback;
-        realMembers = null;
+        ClubHub.renderShell({ active: 'clubs', role: 'student', content: '<div class="card"><h2>Club introuvable</h2><p>' + ClubHub.escapeHtml(e.message) + ' — <a href="clubs.html">Retour à l\'annuaire</a></p></div>' });
+        return;
       }
       const u = ClubHub.Auth.current();
       if (u && club.responsible_id && String(u.id) === String(club.responsible_id)) {
@@ -120,11 +122,11 @@ const params = new URLSearchParams(window.location.search);
     }
 
     function render() {
-      const category = CLUBHUB.CLUB_CATEGORIES.find(c => c.id === club.domain);
-      const clubEvents = CLUBHUB.EVENTS.filter(e => e.clubId === club.id);
+      const category = CLUBHUB.CLUB_CATEGORIES.find(c => c.id === club.category);
+      const clubEvents = clubApiEvents;
       const bureau = (realMembers || []).filter(m => m.role_in_club && m.role_in_club !== 'member');
       const allMembers = realMembers || [];
-      const responsibleUser = club.responsible_id ? (CLUBHUB.USERS || []).find(u => String(u.id) === String(club.responsible_id)) : null;
+      const responsibleUser = club.responsible_id ? (realMembers || []).find(u => String(u.id) === String(club.responsible_id)) : null;
 
       const content = `
       <div class="club-hero">
@@ -133,18 +135,16 @@ const params = new URLSearchParams(window.location.search);
           ${getClubLogoHTML()}
           <div style="flex: 1; min-width: 200px;">
             <div class="text-mono" style="font-size: 11px; color: var(--lime); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-bottom: var(--s-2);">${category?.label || ''}</div>
-            <h1 style="font-size: clamp(32px, 4vw, 48px); margin-bottom: var(--s-3); letter-spacing: -0.04em; font-weight: 900;">${club.name}</h1>
+            <h1 style="font-size: clamp(32px, 4vw, 48px); margin-bottom: var(--s-3); letter-spacing: -0.04em; font-weight: 900;">${ClubHub.escapeHtml(club.name)}</h1>
             <p style="color: rgba(255,255,255,0.8); font-size: var(--fs-md); max-width: 700px; line-height: 1.6; margin-bottom: var(--s-5);">${club.longDescription}</p>
             <div class="flex gap-2" style="flex-wrap: wrap; margin-bottom: var(--s-4);">
               <span class="badge badge-lime">● Inscriptions ouvertes</span>
               <span class="badge" style="background: var(--bg-elev-1); color: var(--text-primary); border-color: var(--border-default);">${club.members} membres</span>
               <span class="badge" style="background: var(--bg-elev-1); color: var(--text-primary); border-color: var(--border-default);">${club.events} événements / an</span>
-              <span class="badge" style="background: var(--bg-elev-1); color: var(--text-primary); border-color: var(--border-default);">Depuis ${club.founded}</span>
               ${responsibleUser ? `<span class="responsible-badge">${responsibleUser.name}</span>` : ''}
             </div>
             <div class="flex gap-3">
               <button class="btn btn-orange btn-lg" onclick="joinClub('${club.id}')">+ S'inscrire au club</button>
-              <button class="btn btn-lg" style="background: var(--bg-elev-1); color: var(--text-primary); border-color: var(--border-default);">♡ Favoris</button>
             </div>
             ${isResponsible ? `
             <div style="margin-top: var(--s-4);">
@@ -170,10 +170,6 @@ const params = new URLSearchParams(window.location.search);
           <div class="edit-field">
             <label>Lieu</label>
             <input id="edit-location" value="${club.location || ''}" />
-          </div>
-          <div class="edit-field">
-            <label>Réunion</label>
-            <input id="edit-meeting" value="${club.meeting || ''}" />
           </div>
           <div class="edit-field">
             <label>Capacité</label>
@@ -203,16 +199,7 @@ const params = new URLSearchParams(window.location.search);
             <div class="card" style="margin-bottom: var(--s-4);">
               <h2 style="font-size: var(--fs-xl); font-weight: 800; margin-bottom: var(--s-4);">À propos du club</h2>
               <p style="color: var(--text-secondary); line-height: 1.7; margin-bottom: var(--s-4);">${club.longDescription}</p>
-              <h3 style="font-size: var(--fs-base); font-weight: 700; margin-bottom: var(--s-3);">Activités principales</h3>
-              <div class="grid grid-2" style="gap: var(--s-3);">
-                ${club.activities.map(act => `
-                  <div class="flex items-center gap-3" style="padding: var(--s-3); background: var(--bg-elev-1); border: 1px solid var(--border-subtle); border-radius: var(--r-sm);">
-                    <div style="width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--lime); border: 1px solid var(--black); display: flex; align-items: center; justify-content: center; font-weight: 800;">✓</div>
-                    <span style="font-size: var(--fs-sm);">${act}</span>
-                  </div>
-                `).join('')}
               </div>
-            </div>
 
             <div class="card">
               <h2 style="font-size: var(--fs-xl); font-weight: 800; margin-bottom: var(--s-4);">Mots-clés</h2>
@@ -254,7 +241,7 @@ const params = new URLSearchParams(window.location.search);
                       <div class="member-row" data-name="${m.name.toLowerCase()}" data-matricule="${m.matricule.toLowerCase()}">
                         <div class="avatar" style="background: ${club.color}; color: var(--white);">${(m.avatar || m.name || '?').substring(0,2).toUpperCase()}</div>
                         <div class="member-info">
-                          <div class="member-name">${m.name} <span class="text-mono" style="font-size: 10px; color: var(--text-tertiary);">${m.matricule || ''}</span></div>
+                          <div class="member-name">${ClubHub.escapeHtml(m.name)} <span class="text-mono" style="font-size: 10px; color: var(--text-tertiary);">${m.matricule || ''}</span></div>
                           <div class="member-role">${m.role_in_club === 'president' ? 'Président' : m.role_in_club === 'bureau' ? 'Bureau' : (m.filiere || 'Membre')}</div>
                         </div>
                       </div>
@@ -272,13 +259,11 @@ const params = new URLSearchParams(window.location.search);
             <div class="flex flex-col gap-3">
               ${[
                 { icon: 'user', label: 'Responsable', value: club.president },
-                { icon: 'mail', label: 'Email', value: club.email },
                 { icon: 'map', label: 'Lieu', value: club.location },
-                { icon: 'clock', label: 'Réunion', value: club.meeting },
               ].map(info => `
                 <div class="flex items-start gap-3">
                   <div style="width: 32px; height: 32px; border-radius: var(--r-sm); background: var(--black); color: var(--white); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    ${CLUBHUB.ICONS[info.icon].replace('<svg ', '<svg width="14" height="14" ')}
+                    ${ClubHub.ICONS[info.icon].replace('<svg ', '<svg width="14" height="14" ')}
                   </div>
                   <div>
                     <div class="text-mono" style="font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700;">${info.label}</div>
@@ -296,7 +281,7 @@ const params = new URLSearchParams(window.location.search);
                 <div class="member-row">
                   <div class="avatar" style="background: ${club.color}; color: var(--white);">${(m.avatar || m.name || '?').substring(0,2).toUpperCase()}</div>
                   <div class="member-info">
-                    <div class="member-name">${m.name}</div>
+                    <div class="member-name">${ClubHub.escapeHtml(m.name)}</div>
                     <div class="member-role">${m.role_in_club === 'president' ? 'Président' : 'Bureau'}</div>
                   </div>
                 </div>
@@ -324,7 +309,6 @@ const params = new URLSearchParams(window.location.search);
       const shortDesc = document.getElementById('edit-short-desc')?.value || '';
       const longDesc = document.getElementById('edit-long-desc')?.value || '';
       const location = document.getElementById('edit-location')?.value || '';
-      const meeting = document.getElementById('edit-meeting')?.value || '';
       const capacity = parseInt(document.getElementById('edit-capacity')?.value || '50');
       const logoFile = document.getElementById('edit-logo')?.files?.[0] || null;
 
@@ -332,7 +316,6 @@ const params = new URLSearchParams(window.location.search);
         short_desc: shortDesc,
         long_desc: longDesc,
         room: location,
-        meeting: meeting,
         capacity: capacity,
       };
 
@@ -343,8 +326,8 @@ const params = new URLSearchParams(window.location.search);
           formData.append('type', 'club');
           formData.append('id', club.id);
           const uploadRes = await ClubHubAPI.upload('club', club.id, logoFile);
-          if (uploadRes.ok && uploadRes.data) {
-            updates.logo = uploadRes.data.path;
+          if (uploadRes.ok && uploadRes.data?.url) {
+            updates.logo = uploadRes.data.url;
           }
         }
 

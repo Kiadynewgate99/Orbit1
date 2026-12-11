@@ -1,8 +1,14 @@
 <?php
 /**
- * ClubHub v1.0.0 - One-time setup script
+ * Orbit v1.0.0 - One-time setup script
  * Creates database and imports schema + seed
  */
+
+// Script destructure : acces CLI uniquement, jamais depuis le web.
+if (php_sapi_name() !== 'cli') {
+    http_response_code(403);
+    exit("Forbidden: CLI only\n");
+}
 
 $start = microtime(true);
 $errors = [];
@@ -40,7 +46,7 @@ try {
     $env = load_env($root . '/.env');
 
     $host = $env['CLUBHUB_DB_HOST'] ?? 'localhost';
-    $name = $env['CLUBHUB_DB_NAME'] ?? 'clubhub';
+    $name = $env['CLUBHUB_DB_NAME'] ?? 'orbit';
     $user = $env['CLUBHUB_DB_USER'] ?? 'root';
     $pass = $env['CLUBHUB_DB_PASS'] ?? '';
 
@@ -65,14 +71,24 @@ try {
     $pdo->exec($schema);
     ok("Schema imported");
 
-    info("Importing seed data...");
-    $seedPath = $root . '/database/seed.sql';
-    if (!file_exists($seedPath)) {
-        throw new RuntimeException("Missing seed.sql at $seedPath");
+    // Aucune donnee de demonstration : seuls le schema, puis eventuellement
+    // le premier administrateur (variables ORBIT_ADMIN_*), sont crees ici.
+    $adminMatricule = getenv('ORBIT_ADMIN_MATRICULE') ?: '';
+    $adminEmail = getenv('ORBIT_ADMIN_EMAIL') ?: '';
+    $adminPassword = getenv('ORBIT_ADMIN_PASSWORD') ?: '';
+    if ($adminMatricule !== '' && $adminEmail !== '' && $adminPassword !== '') {
+        $name2 = getenv('ORBIT_ADMIN_NAME') ?: 'Administrateur';
+        $avatar = strtoupper(substr(preg_split('/\s+/', $name2)[0], 0, 2));
+        $stmt = $pdo->prepare('INSERT IGNORE INTO users (matricule, email, password_hash, name, avatar, role) VALUES (?,?,?,?,?,?)');
+        $stmt->execute([
+            strtoupper($adminMatricule), strtolower($adminEmail),
+            password_hash($adminPassword, PASSWORD_BCRYPT), $name2, $avatar, 'admin',
+        ]);
+        ok("Admin created: " . strtoupper($adminMatricule));
+    } else {
+        info("No admin credentials in env (ORBIT_ADMIN_MATRICULE/EMAIL/PASSWORD): skipping.");
+        info("Create one with: php scripts/create-admin.php MATRICULE EMAIL PASSWORD \"Nom complet\"");
     }
-    $seed = file_get_contents($seedPath);
-    $pdo->exec($seed);
-    ok("Seed data imported");
 
     $elapsed = round(microtime(true) - $start, 2);
     echo "\n";

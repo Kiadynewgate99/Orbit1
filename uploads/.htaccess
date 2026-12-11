@@ -1,0 +1,7 @@
+# Uploads utilisateurs : jamais d'execution de code dans ce dossier.
+Options -ExecCGI
+RemoveHandler .php .phtml .php3 .php4 .php5 .phps .cgi .pl .asp .aspx .shtml
+<FilesMatch "\.(php|phtml|php\d|phar|cgi|pl|asp|aspx|shtml|htaccess)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>

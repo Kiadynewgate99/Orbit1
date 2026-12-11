@@ -122,7 +122,6 @@
 
   <div class="app-shell-mount"></div>
 
-  <script src="js/data.js"></script>
   <script src="js/api.js?v=4"></script>
   <script src="js/app.js"></script>
   <script>
@@ -137,15 +136,20 @@
 
     async function initAgenda() {
       try {
-        const [eventsRes, clubsRes] = await Promise.all([
-          ClubHubAPI.events(),
-          ClubHubAPI.clubs(),
-        ]);
-        agendaEvents = eventsRes.data || [];
+        const clubsRes = await ClubHubAPI.clubs({ per_page: 50 });
         allClubs = clubsRes.data || [];
+        agendaEvents = [];
+        let page = 1;
+        for (;;) {
+          const r = await ClubHubAPI.events({ per_page: 50, page });
+          agendaEvents = agendaEvents.concat(r.data || []);
+          if (!r.data || r.data.length < 50 || agendaEvents.length >= (r.total || 0)) break;
+          page++;
+        }
       } catch (e) {
-        agendaEvents = CLUBHUB.EVENTS;
-        allClubs = CLUBHUB.CLUBS;
+        agendaEvents = [];
+        allClubs = [];
+        ClubHub.toast('Erreur', 'Impossible de charger l\'agenda (backend indisponible).', 'error');
       }
       refresh();
     }
@@ -391,40 +395,7 @@ const conflicts = detectConflicts(monthEvents);
       refresh();
     }
 
-    function exportICS() {
-      const events = agendaEvents.map(e => {
-        const d = new Date(e.date + 'T00:00:00');
-        const dtStart = d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-        const end = new Date(d.getTime() + (e.duration_min || 120) * 60000);
-        const dtEnd = end.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-        return `BEGIN:VEVENT
-DTSTART:${dtStart}
-DTEND:${dtEnd}
-SUMMARY:${e.title}
-DESCRIPTION:${e.description || ''}
-LOCATION:${e.room || ''}
-END:VEVENT`;
-      }).join('\n');
-
-      const icsContent = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//ClubHub//Orbit//FR
-CALSCALE:GREGORIAN
-METHOD:PUBLISH
-${events}
-END:VCALENDAR`;
-
-      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `orbit-agenda-${currentYear}-${String(currentMonth + 1).padStart(2, '0')}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      ClubHub.toast('ICS exporté', 'Fichier téléchargé', 'success');
-    }
+    function exportICS() { ClubHubAPI.exportIcs(); }
 
     function refresh() {
       const content = viewMode === 'week' ? renderWeekView() : renderMonthView();

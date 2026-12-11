@@ -16,7 +16,6 @@
 
   <div class="app-shell-mount"></div>
 
-  <script src="js/data.js"></script>
   <script src="js/api.js?v=4"></script>
   <script src="js/app.js"></script>
   <script>
@@ -63,20 +62,16 @@
               </div>
               <div>
                 <label class="label">Mot de passe</label>
-                <button class="btn btn-secondary" style="width: 100%; justify-content: space-between;">
+                <div id="pw-change-box" style="display:none; flex-direction: column; gap: var(--s-3);">
+                  <input class="input" type="password" id="pw-current" placeholder="Mot de passe actuel" />
+                  <input class="input" type="password" id="pw-new" placeholder="Nouveau mot de passe (6 min.)" minlength="6" />
+                  <input class="input" type="password" id="pw-confirm" placeholder="Confirmer le nouveau mot de passe" minlength="6" />
+                  <button class="btn btn-orange" onclick="submitPasswordChange()">Valider le changement</button>
+                </div>
+                <button class="btn btn-secondary" id="pw-toggle-btn" style="width: 100%; justify-content: space-between;" onclick="document.getElementById('pw-change-box').style.display='flex'; this.style.display='none';">
                   <span>••••••••••••</span>
                   <span style="font-size: var(--fs-xs); color: var(--orange); font-weight: 700;">Modifier</span>
                 </button>
-              </div>
-              <div class="switch-row">
-                <div class="switch-row-label">
-                  <div class="switch-row-title">Double authentification</div>
-                  <div class="switch-row-desc">Code SMS ou application</div>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" checked />
-                  <span class="switch-slider"></span>
-                </label>
               </div>
             </div>
           </div>
@@ -216,6 +211,56 @@
       pageTitle: 'Paramètres',
       pageSubtitle: 'Personnalisez votre expérience sur la plateforme.',
     });
+
+
+    async function submitPasswordChange() {
+      const cur = document.getElementById('pw-current').value;
+      const nw = document.getElementById('pw-new').value;
+      const cf = document.getElementById('pw-confirm').value;
+      if (nw !== cf) { ClubHub.toast('Erreur', 'Les mots de passe ne correspondent pas.', 'error'); return; }
+      try {
+        await ClubHubAPI.updateMe({ current_password: cur, new_password: nw });
+        ClubHub.toast('Mot de passe modifié', 'Vos autres sessions ont été révoquées.', 'success');
+        document.getElementById('pw-change-box').style.display = 'none';
+        const btn = document.getElementById('pw-toggle-btn'); if (btn) btn.style.display = '';
+      } catch (e) { ClubHub.toast('Erreur', e.message, 'error'); }
+    }
+    // Persistance des preferences : chaque bascule/select est sauvegarde via PUT /api/me.php
+    (function wireSettings() {
+      const prefs = (profileData && profileData.accessibility) || {};
+      const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_');
+      const saveAccessibility = async () => {
+        try { await ClubHubAPI.updateMe({ accessibility: prefs }); }
+        catch (e) { ClubHub.toast('Erreur', e.message, 'error'); }
+      };
+      document.querySelectorAll('.switch-row').forEach(row => {
+        const input = row.querySelector('input[type="checkbox"]');
+        const title = row.querySelector('.switch-row-title')?.textContent?.trim();
+        if (!input || !title || title === 'Mode sombre') return; // gere par Theme
+        const key = slug(title);
+        if (key in prefs) input.checked = !!prefs[key];
+        input.addEventListener('change', async () => {
+          prefs[key] = input.checked;
+          await saveAccessibility();
+          ClubHub.toast('Préférence enregistrée', title, 'success');
+        });
+      });
+      const selects = document.querySelectorAll('.card select.select');
+      if (selects[0] && profileData.lang) {
+        selects[0].value = [...selects[0].options].find(o => o.text.toLowerCase().startsWith(profileData.lang))?.text || selects[0].value;
+        selects[0].addEventListener('change', async () => {
+          try { await ClubHubAPI.updateMe({ lang: selects[0].value.toLowerCase().includes('english') ? 'en' : 'fr' }); ClubHub.toast('Langue enregistrée', '', 'success'); }
+          catch (e) { ClubHub.toast('Erreur', e.message, 'error'); }
+        });
+      }
+      if (selects[1]) {
+        selects[1].addEventListener('change', async () => {
+          prefs.timezone = selects[1].value;
+          await saveAccessibility();
+          ClubHub.toast('Fuseau enregistré', selects[1].value, 'success');
+        });
+      }
+    })();
     })();
   </script>
 </body>

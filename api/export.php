@@ -90,6 +90,38 @@ if ($format === 'csv') {
     json_err('Type CSV inconnu ou non autorise', 422);
 }
 
+if ($format === 'ics') {
+    // Calendrier iCalendar des evenements a venir (manager : son club uniquement)
+    if ($u['role'] === 'manager') {
+        $stmt = db()->prepare('SELECT e.*, c.name AS club_name FROM events e JOIN clubs c ON c.id = e.club_id
+                               WHERE e.club_id = ? AND e.date >= CURDATE() ORDER BY e.date, e.time');
+        $stmt->execute([(int)$u['managed_club_id']]);
+    } else {
+        $stmt = db()->query('SELECT e.*, c.name AS club_name FROM events e JOIN clubs c ON c.id = e.club_id
+                             WHERE e.date >= CURDATE() ORDER BY e.date, e.time');
+    }
+    $esc = fn($s) => str_replace([',', ';', "\n"], ['\\,', '\\;', '\\n'], (string)$s);
+    while (ob_get_level()) ob_end_clean();
+    header('Content-Type: text/calendar; charset=utf-8');
+    header('Content-Disposition: attachment; filename="orbit-agenda-' . date('Ymd') . '.ics"');
+    echo "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Orbit//Agenda//FR\r\nCALSCALE:GREGORIAN\r\n";
+    foreach ($stmt->fetchAll() as $e) {
+        $start = strtotime($e['date'] . ' ' . $e['time']);
+        $end = $start + ((int)$e['duration_min'] * 60);
+        echo "BEGIN:VEVENT\r\n";
+        echo 'UID:event-' . $e['id'] . "@orbit\r\n";
+        echo 'DTSTAMP:' . gmdate('Ymd\THis\Z') . "\r\n";
+        echo 'DTSTART:' . date('Ymd\THis', $start) . "\r\n";
+        echo 'DTEND:' . date('Ymd\THis', $end) . "\r\n";
+        echo 'SUMMARY:' . $esc($e['club_name'] . ' — ' . $e['title']) . "\r\n";
+        if ($e['room']) echo 'LOCATION:' . $esc($e['room']) . "\r\n";
+        if ($e['description']) echo 'DESCRIPTION:' . $esc($e['description']) . "\r\n";
+        echo "END:VEVENT\r\n";
+    }
+    echo "END:VCALENDAR\r\n";
+    exit;
+}
+
 if ($type === 'club' && $id > 0) {
     $stmt = db()->prepare('SELECT * FROM clubs WHERE id = ?');
     $stmt->execute([$id]);

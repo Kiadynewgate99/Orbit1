@@ -1,22 +1,28 @@
 <?php
 /**
- * ClubHub v1.0.0 - /api/stats.php
+ * Orbit v1.0.0 - /api/stats.php
  * Statistiques globales (admin) ou par club (manager)
  */
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/auth.php';
 
 send_headers();
-$u = require_auth();
+$u = current_user(); // agregeats publics OK en anonyme (landing/kiosk), detail reserve aux connectes
 
 $out = [];
 
-$out['clubs_total']    = (int)db()->query('SELECT COUNT(*) FROM clubs WHERE status = "active"')->fetchColumn();
-$out['clubs_incubation'] = (int)db()->query('SELECT COUNT(*) FROM clubs WHERE status = "incubation"')->fetchColumn();
-$out['users_total']    = (int)db()->query('SELECT COUNT(*) FROM users WHERE is_active = 1')->fetchColumn();
-$out['inscriptions_total'] = (int)db()->query('SELECT COUNT(*) FROM inscriptions WHERE status = "active"')->fetchColumn();
-$out['events_upcoming'] = (int)db()->query('SELECT COUNT(*) FROM events WHERE date >= CURDATE()')->fetchColumn();
-$out['events_total']    = (int)db()->query('SELECT COUNT(*) FROM events')->fetchColumn();
+$counts = db()->query('
+    SELECT
+      (SELECT COUNT(*) FROM clubs WHERE status = "active") AS clubs_total,
+      (SELECT COUNT(*) FROM clubs WHERE status = "incubation") AS clubs_incubation,
+      (SELECT COUNT(*) FROM users WHERE is_active = 1) AS users_total,
+      (SELECT COUNT(*) FROM inscriptions WHERE status = "active") AS inscriptions_total,
+      (SELECT COUNT(*) FROM events WHERE date >= CURDATE()) AS events_upcoming,
+      (SELECT COUNT(*) FROM events) AS events_total
+')->fetch();
+foreach (['clubs_total', 'clubs_incubation', 'users_total', 'inscriptions_total', 'events_upcoming', 'events_total'] as $k) {
+    $out[$k] = (int)$counts[$k];
+}
 
 // top 5 clubs par membres
 $out['top_clubs'] = db()->query('
@@ -36,7 +42,19 @@ $out['by_filiere'] = db()->query('
     ORDER BY n DESC
 ')->fetchAll();
 
-audit((int)$u['id'], 'VIEW_STATS');
+if (!$u) {
+    // Anonyme : agregats publics seulement (pas de classement nominatif)
+    // Inscriptions par mois (12 derniers mois, pour les graphiques admin)
+$out['inscriptions_by_month'] = db()->query("
+    SELECT DATE_FORMAT(joined_at, '%Y-%m') AS mois, COUNT(*) AS n
+    FROM inscriptions
+    WHERE joined_at >= DATE_SUB(CURDATE(), INTERVAL 11 MONTH)
+    GROUP BY mois ORDER BY mois ASC
+")->fetchAll();
+
+json_ok($out);
+}
+
 
 $out['users_ranking'] = db()->query('
     SELECT u.matricule, u.name, u.avatar, u.filiere, u.points,

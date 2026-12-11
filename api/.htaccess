@@ -1,4 +1,4 @@
-# ClubHub API - URL rewriting
+# Orbit API - URL rewriting
 # Place ce fichier dans /api/ a cote de index.php
 
 RewriteEngine On
@@ -8,7 +8,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 
 # /api/login  -> /api/index.php?route=login
-RewriteRule ^([a-z]+)$ index.php?route=$1 [L,QSA]
+RewriteRule ^([a-z_]+)$ index.php?route=$1 [L,QSA]
 
 # Options de cache (desactive pour l'API)
 <IfModule mod_headers.c>

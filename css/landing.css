@@ -212,7 +212,7 @@
   gap: var(--s-3);
 }
 
-.hero-mock-stat {
+.hero-panel-stat {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -222,7 +222,7 @@
   border-radius: var(--r-sm);
 }
 
-.hero-mock-stat-label {
+.hero-panel-stat-label {
   font-size: 11px;
   color: rgba(255, 255, 255, 0.6);
   font-family: var(--font-mono);
@@ -230,26 +230,26 @@
   letter-spacing: 0.1em;
 }
 
-.hero-mock-stat-value {
+.hero-panel-stat-value {
   font-size: var(--fs-2xl);
   font-weight: 900;
   letter-spacing: -0.03em;
 }
 
-.hero-mock-stats-row {
+.hero-panel-stats-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s-3);
 }
 
-.hero-mock-stat-light {
+.hero-panel-stat-light {
   padding: var(--s-3);
   border: 1px solid var(--black);
   border-radius: var(--r-sm);
   background: var(--white);
 }
 
-.hero-mock-stat-light-label {
+.hero-panel-stat-light-label {
   font-size: 10px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
@@ -257,13 +257,13 @@
   letter-spacing: 0.1em;
 }
 
-.hero-mock-stat-light-value {
+.hero-panel-stat-light-value {
   font-size: var(--fs-lg);
   font-weight: 800;
   margin-top: 2px;
 }
 
-.hero-mock-charts {
+.hero-panel-charts {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: var(--s-3);
@@ -271,7 +271,7 @@
   min-height: 200px;
 }
 
-.hero-mock-chart {
+.hero-panel-chart {
   border: 1px solid var(--black);
   border-radius: var(--r-sm);
   padding: var(--s-3);
@@ -279,7 +279,7 @@
   flex-direction: column;
 }
 
-.hero-mock-chart-title {
+.hero-panel-chart-title {
   font-size: 11px;
   font-weight: 700;
   margin-bottom: 8px;
@@ -288,7 +288,7 @@
   gap: 6px;
 }
 
-.hero-mock-chart-tab {
+.hero-panel-chart-tab {
   font-size: 9px;
   padding: 2px 6px;
   background: var(--black);
@@ -296,13 +296,13 @@
   border-radius: 3px;
 }
 
-.hero-mock-chart-tab.outline {
+.hero-panel-chart-tab.outline {
   background: transparent;
   color: var(--text-tertiary);
   border: 1px solid var(--border-subtle);
 }
 
-.hero-mock-bars {
+.hero-panel-bars {
   flex: 1;
   display: flex;
   align-items: flex-end;
@@ -310,24 +310,24 @@
   min-height: 100px;
 }
 
-.hero-mock-bar {
+.hero-panel-bar {
   flex: 1;
   background: var(--bg-elev-2);
   border-radius: 2px 2px 0 0;
   min-height: 4px;
 }
 
-.hero-mock-bar.active { background: var(--orange); }
-.hero-mock-bar.lime { background: var(--lime); }
+.hero-panel-bar.active { background: var(--orange); }
+.hero-panel-bar.lime { background: var(--lime); }
 
-.hero-mock-donut {
+.hero-panel-donut {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.hero-mock-donut svg { width: 90px; height: 90px; }
+.hero-panel-donut svg { width: 90px; height: 90px; }
 
 /* Stat banner */
 .stats-banner {

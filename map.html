@@ -29,28 +29,43 @@
 <body>
   <div class="page-loader"><div class="loader-ring"></div><div class="loader-text">CHARGEMENT</div></div>
   <div class="app-shell-mount"></div>
-  <script src="js/data.js"></script>
   <script src="js/api.js?v=4"></script>
   <script src="js/app.js"></script>
   <script>
     window.addEventListener('load', () => ClubHub.hideLoader());
     const user = ClubHub.Auth.require();
 
-    // 12 batiments sur le campus avec coords SVG
-    const buildings = [
-      { id: 'club-001', name: 'Club Informatique',  short: 'CI', x: 180, y: 120, w: 100, h: 80, cat: 'tech' },
-      { id: 'club-002', name: 'Club Debat & Eloquence', short: 'CD', x: 320, y: 120, w: 100, h: 80, cat: 'debats' },
-      { id: 'club-003', name: 'Club Arts Martiaux',   short: 'AM', x: 460, y: 120, w: 100, h: 80, cat: 'sport' },
-      { id: 'club-004', name: 'Club Environnement',   short: 'CE', x: 600, y: 120, w: 100, h: 80, cat: 'environnement' },
-      { id: 'club-005', name: 'Club Robotique',       short: 'CR', x: 740, y: 120, w: 100, h: 80, cat: 'tech' },
-      { id: 'club-006', name: 'Club Theatre & Impro', short: 'CT', x: 880, y: 120, w: 100, h: 80, cat: 'culture' },
-      { id: 'club-007', name: 'Club Entrepreneuriat', short: 'CE', x: 180, y: 280, w: 100, h: 80, cat: 'entrepreneuriat' },
-      { id: 'club-008', name: 'Club Photo & Video',   short: 'CP', x: 320, y: 280, w: 100, h: 80, cat: 'culture' },
-      { id: 'club-009', name: 'Club Musique',         short: 'CM', x: 460, y: 280, w: 100, h: 80, cat: 'culture' },
-      { id: 'club-010', name: 'Club Foot & Basket',   short: 'FB', x: 600, y: 280, w: 100, h: 80, cat: 'sport' },
-      { id: 'club-011', name: 'Club Benevolat',       short: 'BS', x: 740, y: 280, w: 100, h: 80, cat: 'benevolat' },
-      { id: 'club-012', name: 'Club Langues',         short: 'LC', x: 880, y: 280, w: 100, h: 80, cat: 'langues' },
+  (async () => {
+    // 12 emplacements sur le campus (grille SVG) ; noms/categories/salles via l'API si dispo
+let buildings = [
+      { id: '', name: '', short: '', x: 180, y: 120, w: 100, h: 80, cat: 'tech', room: '' },
+      { id: '', name: '', short: '', x: 320, y: 120, w: 100, h: 80, cat: 'culture', room: '' },
+      { id: '', name: '', short: '', x: 460, y: 120, w: 100, h: 80, cat: 'sport', room: '' },
+      { id: '', name: '', short: '', x: 600, y: 120, w: 100, h: 80, cat: 'environnement', room: '' },
+      { id: '', name: '', short: '', x: 740, y: 120, w: 100, h: 80, cat: 'tech', room: '' },
+      { id: '', name: '', short: '', x: 880, y: 120, w: 100, h: 80, cat: 'culture', room: '' },
+      { id: '', name: '', short: '', x: 180, y: 280, w: 100, h: 80, cat: 'culture', room: '' },
+      { id: '', name: '', short: '', x: 320, y: 280, w: 100, h: 80, cat: 'culture', room: '' },
+      { id: '', name: '', short: '', x: 460, y: 280, w: 100, h: 80, cat: 'culture', room: '' },
+      { id: '', name: '', short: '', x: 600, y: 280, w: 100, h: 80, cat: 'sport', room: '' },
+      { id: '', name: '', short: '', x: 740, y: 280, w: 100, h: 80, cat: 'culture', room: '' },
+      { id: '', name: '', short: '', x: 880, y: 280, w: 100, h: 80, cat: 'langues', room: '' },
     ];
+    try {
+      const res = await ClubHubAPI.clubs({ per_page: 50 });
+      const apiClubs = res.data || [];
+      if (apiClubs.length) {
+        buildings = apiClubs.map((c, i) => ({
+          ...buildings[i % buildings.length],
+          id: c.slug || c.id,
+          name: c.name,
+          room: c.room || '',
+          short: (c.name || '?').substring(0, 2).toUpperCase(),
+          cat: c.category || 'culture',
+        }));
+      }
+      if (!apiClubs.length) buildings = [];
+    } catch (e) { buildings = []; }
 
     window.filterMap = (cat) => {
       document.querySelectorAll('.bldg-grp').forEach(g => {
@@ -76,7 +91,7 @@
         <line class="campus-path" x1="50" y1="230" x2="1030" y2="230"/>
         <!-- Titre -->
         <text x="540" y="30" text-anchor="middle" font-family="JetBrains Mono" font-size="14" font-weight="800" fill="#000">UNIVERSITE — CARTE DES CLUBS</text>
-${buildings.map(b => `
+${(buildings.length ? buildings : []).map(b => `
             <g class="bldg-grp" data-id="${b.id}" data-cat="${b.cat}">
             <rect class="bldg ${b.cat}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4"/>
             <text class="bldg-label" x="${b.x + b.w/2}" y="${b.y + b.h/2 + 4}">${b.short}</text>
@@ -118,20 +133,21 @@ ${buildings.map(b => `
       </div>
 
       <div class="grid grid-3" style="margin-top: var(--s-5);">
-        ${buildings.slice(0, 6).map(b => `
+        ${(buildings.length ? buildings : []).map(b => `
           <div class="card" data-cat="${b.cat}" style="display: flex; gap: var(--s-3); align-items: center;">
             <div style="width: 48px; height: 48px; border-radius: var(--r-sm); background: var(--${b.cat === 'tech' ? 'orange' : b.cat === 'sport' ? 'lime' : b.cat === 'culture' ? 'mauve' : b.cat === 'environnement' ? 'green' : 'blue'}); color: var(--black); display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0;">${b.short}</div>
             <div>
-              <strong style="font-size: var(--fs-sm); display: block;">${b.name}</strong>
-              <span class="text-mono" style="font-size: 10px; color: var(--text-tertiary);">${b.cat.toUpperCase()}</span>
+              <strong style="font-size: var(--fs-sm); display: block;">${ClubHub.escapeHtml(b.name)}</strong>
+              <span class="text-mono" style="font-size: 10px; color: var(--text-tertiary);">${ClubHub.escapeHtml((b.room ? b.room + ' · ' : '') + b.cat.toUpperCase())}</span>
             </div>
             <a href="club.html?id=${b.id}" class="btn btn-primary btn-sm" style="margin-left: auto;">Voir</a>
           </div>
-        `).join('')}
+        `).join('') || '<p class="text-muted">Aucun club publié pour le moment.</p>'}
       </div>
     `;
 
     ClubHub.renderShell({ active: 'map', role: 'student', content, pageTitle: 'Carte du campus' });
+  })();
   </script>
 </body>
 </html>

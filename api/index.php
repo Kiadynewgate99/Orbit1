@@ -1,6 +1,6 @@
 <?php
 /**
- * ClubHub v1.0.0 - /api/index.php
+ * Orbit v1.0.0 - /api/index.php
  * Routeur principal si on ne veut pas s'embeter avec .htaccess
  * ou pour les serveurs qui ne supportent pas PATH_INFO.
  *
@@ -30,11 +30,13 @@ $map = [
     'import'         => 'import.php',
     'recommend'      => 'recommend.php',
     'club_members'   => 'club_members.php',
+    'presences'      => 'presences.php',
+    'users'          => 'users.php',
 ];
 
 if ($path === '' || $path === 'health') {
     json_ok([
-        'service' => 'ClubHub API',
+        'service' => 'Orbit API',
         'version' => '1.0.0',
         'status'  => 'ok',
         'endpoints' => array_keys($map),

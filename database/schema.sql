@@ -1,12 +1,12 @@
 -- =============================================================
--- ClubHub v1.0.0 - Schema MySQL
+-- Orbit - Schema MySQL
 -- Compatible : MySQL 5.7+ / MariaDB 10.3+
 -- Encodage   : utf8mb4
 -- Charset    : full Unicode + emoji-safe
 -- =============================================================
 
-CREATE DATABASE IF NOT EXISTS `clubhub` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `clubhub`;
+CREATE DATABASE IF NOT EXISTS `orbit` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `orbit`;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
@@ -208,6 +208,22 @@ CREATE TABLE `auth_tokens` (
   UNIQUE KEY `uniq_token` (`token`),
   KEY `idx_user` (`user_id`),
   CONSTRAINT `fk_token_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =============================================================
+-- 9. PASSWORD RESETS (tokens a usage unique, stockes haches)
+-- =============================================================
+CREATE TABLE `password_resets` (
+  `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`     INT UNSIGNED NOT NULL,
+  `token_hash`  CHAR(64) NOT NULL,
+  `expires_at`  TIMESTAMP NOT NULL,
+  `used_at`     TIMESTAMP NULL DEFAULT NULL,
+  `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_token_hash` (`token_hash`),
+  KEY `idx_reset_user` (`user_id`),
+  CONSTRAINT `fk_reset_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

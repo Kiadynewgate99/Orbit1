@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: PHP syntax
+        run: find api scripts -name '*.php' -exec php -l {} \; | grep -v 'No syntax errors' && exit 1 || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: JS syntax
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile, os, sys
+          bad = 0
+          for p in sorted(pathlib.Path('.').glob('*.html')):
+              t = p.read_text(errors='ignore')
+              for m in re.findall(r'<script>(.*?)</script>', t, re.S):
+                  fd, fn = tempfile.mkstemp(suffix='.js'); os.write(fd, m.encode()); os.close(fd)
+                  r = subprocess.run(['node', '--check', fn], capture_output=True, text=True)
+                  if r.returncode != 0:
+                      bad += 1; print(p.name, r.stderr[:300])
+                  os.unlink(fn)
+          sys.exit(1 if bad else 0)
+          PY
+
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: orbit
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      CLUBHUB_DB_HOST: 127.0.0.1
+      CLUBHUB_DB_NAME: orbit
+      CLUBHUB_DB_USER: root
+      CLUBHUB_DB_PASS: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql
+      - name: Import schema
+        run: mysql -h 127.0.0.1 -uroot -proot orbit < database/schema.sql
+      - name: Create admin
+        run: php scripts/create-admin.php ADMIN admin@univ.mg 'admin-secret-ci' 'Admin CI'
+      - name: Start server + smoke tests
+        run: |
+          php -S 127.0.0.1:8099 -t . >/tmp/php-server.log 2>&1 &
+          sleep 2
+          ORBIT_ADMIN_MATRICULE=ADMIN ORBIT_ADMIN_PASSWORD='admin-secret-ci' python3 tests/smoke.py
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t orbit-app .
+      - name: Validate compose file
+        run: docker compose config -q

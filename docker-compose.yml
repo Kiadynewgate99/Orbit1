@@ -1,0 +1,54 @@
+services:
+  app:
+    build: .
+    ports:
+      - "${APP_PORT:-8080}:80"
+    environment:
+      # Connexion a la base (variables CLUBHUB_DB_* historiques, alias ORBIT_DB_* acceptes)
+      CLUBHUB_DB_HOST: db
+      CLUBHUB_DB_NAME: ${DB_NAME:-orbit}
+      CLUBHUB_DB_USER: ${DB_USER:-orbit}
+      CLUBHUB_DB_PASS: ${DB_PASSWORD:-orbit-dev-password}
+      # Obligatoire en production (codes de presence, derive du secret)
+      ORBIT_ENV: ${ORBIT_ENV:-production}
+      CLUBHUB_JWT_SECRET: ${JWT_SECRET:-}
+      # Premier administrateur cree au premier demarrage (optionnel)
+      ORBIT_ADMIN_MATRICULE: ${ORBIT_ADMIN_MATRICULE:-}
+      ORBIT_ADMIN_EMAIL: ${ORBIT_ADMIN_EMAIL:-}
+      ORBIT_ADMIN_PASSWORD: ${ORBIT_ADMIN_PASSWORD:-}
+      ORBIT_ADMIN_NAME: ${ORBIT_ADMIN_NAME:-Administrateur}
+      # SMTP optionnel (sinon mail() PHP)
+      ORBIT_SMTP_HOST: ${ORBIT_SMTP_HOST:-}
+      ORBIT_SMTP_PORT: ${ORBIT_SMTP_PORT:-587}
+      ORBIT_SMTP_USER: ${ORBIT_SMTP_USER:-}
+      ORBIT_SMTP_PASS: ${ORBIT_SMTP_PASS:-}
+      ORBIT_SMTP_SECURE: ${ORBIT_SMTP_SECURE:-tls}
+      ORBIT_SMTP_FROM: ${ORBIT_SMTP_FROM:-no-reply@orbit.local}
+    volumes:
+      - uploads:/var/www/html/uploads
+      - backups:/var/www/html/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-orbit}
+      MYSQL_USER: ${DB_USER:-orbit}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-orbit-dev-password}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root-dev-password}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  uploads:
+  backups:

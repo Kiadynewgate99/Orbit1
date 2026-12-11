@@ -158,7 +158,6 @@
     </p>
   </div>
 
-  <script src="js/data.js"></script>
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
   <script>
@@ -261,35 +260,10 @@
       if (!document.getElementById('rgpd').checked) { errBox.textContent = 'Vous devez accepter la politique RGPD.'; return; }
 
       const data = collectData();
-      const isLive = ClubHubAPI.isLive();
-
       try {
-        if (isLive) {
-          const j = await ClubHubAPI.register(data);
-          if (!j.ok) throw new Error(j.error);
-          localStorage.setItem('clubhub_token', j.data.token);
-          localStorage.setItem('clubhub_current_user', JSON.stringify(j.data.user));
-        } else {
-          if (localStorage.getItem('orbit_user_' + data.matricule)) {
-            throw new Error('Ce matricule existe deja (mode demo)');
-          }
-          const u = {
-            matricule: data.matricule,
-            name: data.name,
-            email: data.email,
-            filiere: data.filiere,
-            niveau: data.niveau,
-            avatar: data.name.substring(0, 2).toUpperCase(),
-            role: 'student',
-            hobbies: data.hobbies,
-            clubs: [],
-            events: [],
-            managedClub: null,
-            loggedInAt: new Date().toISOString(),
-          };
-          localStorage.setItem('orbit_user_' + data.matricule, JSON.stringify(u));
-          localStorage.setItem('clubhub_current_user', JSON.stringify(u));
-        }
+        const j = await ClubHubAPI.register(data);
+        localStorage.setItem('orbit_token', j.data.token);
+        localStorage.setItem('orbit_current_user', JSON.stringify(j.data.user));
         okBox.textContent = 'Compte cree ! Redirection vers ton dashboard...';
         okBox.style.display = 'block';
         setTimeout(() => window.location.href = 'dashboard.html', 1200);

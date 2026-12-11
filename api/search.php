@@ -1,6 +1,6 @@
 <?php
 /**
- * ClubHub v1.0.0 - /api/search.php
+ * Orbit v1.0.0 - /api/search.php
  * Recherche full-text dans clubs et events, avec autocompletion
  */
 require_once __DIR__ . '/config/db.php';

@@ -1,6 +1,6 @@
 <?php
 /**
- * ClubHub v1.0.0 - /api/events.php
+ * Orbit v1.0.0 - /api/events.php
  */
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/auth.php';
@@ -19,7 +19,8 @@ try {
         default:       json_err('Method not allowed', 405);
     }
 } catch (Throwable $e) {
-    json_err('Server error: ' . $e->getMessage(), 500);
+    error_log('Orbit API error: ' . $e->getMessage());
+    json_err('Erreur serveur interne', 500);
 }
 
 function events_read(int $id): void {
@@ -50,12 +51,16 @@ function events_read(int $id): void {
             LIMIT ' . $per . ' OFFSET ' . $offset;
     $stmt = db()->prepare($sql);
     $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+
+    $countStmt = db()->prepare('SELECT COUNT(*) FROM events e WHERE ' . implode(' AND ', $where));
+    $countStmt->execute($params);
+    $total = (int)$countStmt->fetchColumn();
 
     // detection conflit pour l'user courant
     $u = current_user();
     $conflicts = [];
     if ($u) {
-        $rows = $stmt->fetchAll();
         $mine = db()->prepare('SELECT e.id, e.date, e.time, e.duration_min, e.title
                                FROM presences p JOIN events e ON e.id = p.event_id
                                WHERE p.user_id = ? AND p.status IN ("registered","present")
@@ -73,9 +78,9 @@ function events_read(int $id): void {
                 }
             }
         }
-        json_ok($rows, ['total' => count($rows), 'conflicts' => array_values(array_unique($conflicts))]);
+        json_ok($rows, ['total' => $total, 'page' => $page, 'per_page' => $per, 'conflicts' => array_values(array_unique($conflicts))]);
     }
-    json_ok($stmt->fetchAll(), ['total' => count($rows ?? [])]);
+    json_ok($rows, ['total' => $total, 'page' => $page, 'per_page' => $per]);
 }
 
 function events_create(): void {
@@ -108,7 +113,34 @@ function events_create(): void {
     json_ok(['id' => $id], [], 201);
 }
 
-function events_update(int $id): void { json_err('Not implemented', 501); }
+function events_update(int $id): void {
+    $u = require_role('manager', 'admin');
+    if ($id <= 0) json_err('ID requis', 422);
+
+    $row = db()->prepare('SELECT club_id FROM events WHERE id = ?');
+    $row->execute([$id]);
+    $event = $row->fetch();
+    if (!$event) json_err('Introuvable', 404);
+    if ($u['role'] === 'manager' && (int)$u['managed_club_id'] !== (int)$event['club_id']) {
+        json_err('Forbidden', 403);
+    }
+
+    $in = input_json();
+    $allowed = ['title', 'description', 'type', 'category', 'date', 'time', 'duration_min', 'room', 'capacity'];
+    $sets = []; $params = [];
+    foreach ($allowed as $k) {
+        if (array_key_exists($k, $in)) {
+            $sets[] = "$k = ?";
+            $params[] = in_array($k, ['duration_min', 'capacity'], true) ? (int)$in[$k] : $in[$k];
+        }
+    }
+    if (!$sets) json_err('Rien a modifier', 422);
+    $params[] = $id;
+    db()->prepare('UPDATE events SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($params);
+
+    audit((int)$u['id'], 'UPDATE', 'event', $id);
+    json_ok(['updated' => true]);
+}
 function events_delete(int $id): void {
     $u = require_role('manager', 'admin');
     if ($id <= 0) json_err('ID requis', 422);

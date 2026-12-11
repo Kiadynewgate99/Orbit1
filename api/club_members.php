@@ -25,34 +25,26 @@ if ($u['role'] === 'manager' && (int)$u['managed_club_id'] !== $club_id) {
 }
 
 $members = db()->prepare('SELECT u.id, u.name, u.matricule, u.avatar, u.filiere, u.role,
-                                 i.role_in_club, i.joined_at
-                          FROM inscriptions i JOIN users u ON u.id = i.user_id
+                                 i.role_in_club, i.joined_at,
+                                 COUNT(p.id) AS events_total,
+                                 SUM(p.status = "present") AS events_present,
+                                 SUM(p.status = "registered") AS events_registered,
+                                 SUM(p.status = "absent") AS events_absent,
+                                 SUM(p.status = "late") AS events_late
+                          FROM inscriptions i
+                          JOIN users u ON u.id = i.user_id
+                          LEFT JOIN events e ON e.club_id = i.club_id
+                          LEFT JOIN presences p ON p.event_id = e.id AND p.user_id = u.id
                           WHERE i.club_id = ? AND i.status = "active"
+                          GROUP BY u.id, i.role_in_club, i.joined_at
                           ORDER BY i.role_in_club DESC, u.name');
 $members->execute([$club_id]);
-$members = $members->fetchAll();
-
-$event_ids = db()->prepare('SELECT id FROM events WHERE club_id = ?');
-$event_ids->execute([$club_id]);
-$event_ids = array_column($event_ids->fetchAll(), 'id');
+$rows = $members->fetchAll();
 
 $result = [];
-foreach ($members as $m) {
-    $presence_rows = [];
-    if (!empty($event_ids)) {
-        $placeholders = implode(',', array_fill(0, count($event_ids), '?'));
-        $pres = db()->prepare("SELECT status FROM presences WHERE user_id = ? AND event_id IN ($placeholders)");
-        $pres->execute(array_merge([(int)$m['id']], $event_ids));
-        $presence_rows = $pres->fetchAll();
-    }
-
-    $total = count($presence_rows);
-    $present = count(array_filter($presence_rows, fn($p) => $p['status'] === 'present'));
-    $registered = count(array_filter($presence_rows, fn($p) => $p['status'] === 'registered'));
-    $absent = count(array_filter($presence_rows, fn($p) => $p['status'] === 'absent'));
-    $late = count(array_filter($presence_rows, fn($p) => $p['status'] === 'late'));
-    $rate = $total > 0 ? round(($present / $total) * 100, 1) : null;
-
+foreach ($rows as $m) {
+    $total = (int)$m['events_total'];
+    $present = (int)($m['events_present'] ?? 0);
     $result[] = [
         'id'            => (int)$m['id'],
         'name'          => $m['name'],
@@ -64,10 +56,10 @@ foreach ($members as $m) {
         'joined_at'     => $m['joined_at'],
         'events_total'  => $total,
         'events_present' => $present,
-        'events_registered' => $registered,
-        'events_absent' => $absent,
-        'events_late'   => $late,
-        'presence_rate' => $rate,
+        'events_registered' => (int)($m['events_registered'] ?? 0),
+        'events_absent' => (int)($m['events_absent'] ?? 0),
+        'events_late'   => (int)($m['events_late'] ?? 0),
+        'presence_rate' => $total > 0 ? round($present / $total * 100, 1) : null,
     ];
 }
 

@@ -59,16 +59,8 @@
 
     <div class="kiosk-footer">
       <div class="kiosk-marquee" style="white-space: nowrap; display: flex; gap: 64px;">
-        <span>★ HACKATHON IA & EDUCATION — 28 JUILLET</span>
-        <span>★ ATELIER PYTHON — 22 JUILLET</span>
-        <span>★ DEBAT IA & ETHIQUE — 23 JUILLET</span>
-        <span>★ PITCH NIGHT #5 — 29 JUILLET</span>
-        <span>★ CONCERT CHORALE — 27 JUILLET</span>
-        <span>★ HACKATHON IA & EDUCATION — 28 JUILLET</span>
-        <span>★ ATELIER PYTHON — 22 JUILLET</span>
-        <span>★ DEBAT IA & ETHIQUE — 23 JUILLET</span>
-        <span>★ PITCH NIGHT #5 — 29 JUILLET</span>
-        <span>★ CONCERT CHORALE — 27 JUILLET</span>
+        <span>Chargement des événements…</span>
+        <span>Chargement des événements…</span>
       </div>
       <div class="kiosk-pulse" style="display: flex; align-items: center; gap: 8px;">
         <span style="width: 8px; height: 8px; background: var(--orange); border-radius: 50%;"></span>
@@ -77,7 +69,7 @@
     </div>
   </div>
 
-  <script src="js/data.js"></script>
+  <script src="js/api.js?v=4"></script>
   <script src="js/app.js"></script>
   <script>
     // Horloge live
@@ -89,34 +81,56 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // Clubs affichés en rotation
-    const clubs = (window.CLUBHUB && window.CLUBHUB.CLUBS) || [
-      { name: 'Club Informatique',     short: 'CI', cat: 'tech', color: '#ff4502' },
-      { name: 'Club Debat',            short: 'CD', cat: 'debats', color: '#dcb8ff' },
-      { name: 'Club Arts Martiaux',    short: 'AM', cat: 'sport', color: '#c2ff01' },
-      { name: 'Club Environnement',    short: 'CE', cat: 'environnement', color: '#10ffa1' },
-      { name: 'Club Robotique',        short: 'CR', cat: 'tech', color: '#ff4502' },
-      { name: 'Club Theatre',          short: 'CT', cat: 'culture', color: '#dcb8ff' },
-    ];
+    // Clubs affiches : uniquement depuis l'API
+    let clubs = [];
+    const backendError = '<div class="kiosk-club-card">Backend indisponible — vérifiez la connexion au serveur.</div>';
 
     const list = document.getElementById('kiosk-clubs-list');
-    list.innerHTML = clubs.map(c => `
+    list.innerHTML = '<div class="kiosk-club-card">Chargement…</div>';
+    const renderClubCards = () => { list.innerHTML = clubs.length ? clubs.map(c => `
       <div class="kiosk-club-card">
-        <div class="kc-icon" style="background: ${c.color}; color: ${c.cat==='sport' || c.cat==='environnement' || c.cat==='culture' || c.cat==='debats' ? '#000' : '#fff'};">${c.short}</div>
+        <div class="kc-icon" style="background: ${c.color}; color: ${c.cat==='sport' || c.cat==='environnement' || c.cat==='culture' || c.cat==='debats' ? '#000' : '#fff'};">${c.short || (c.name || '?').substring(0, 2).toUpperCase()}</div>
         <div>
-          <div style="font-size: 22px; font-weight: 800;">${c.name}</div>
-          <div class="text-mono" style="font-size: 12px; opacity: 0.6;">${c.cat.toUpperCase()}</div>
+          <div style="font-size: 22px; font-weight: 800;">${ClubHub.escapeHtml(c.name)}</div>
+          <div class="text-mono" style="font-size: 12px; opacity: 0.6;">${ClubHub.escapeHtml((c.category || c.cat || '').toUpperCase())}</div>
         </div>
       </div>
-    `).join('');
+    `).join('') : backendError; };
+    renderClubCards();
 
-    // Rotator de chiffres
-    const rotators = [
-      ['12', 'CLUBS'],
-      ['847', 'ETUDIANTS'],
-      ['287', 'EVENTS'],
-      ['709', 'INSCRIPTIONS'],
+    // Rotator de chiffres + bandeau defilant : valeurs API si disponibles
+    let rotators = [
+      ['—', 'CHARGEMENT'],
     ];
+    (async () => {
+      try {
+        const [clubsRes, statsRes, eventsRes] = await Promise.all([
+          ClubHubAPI.clubs({ per_page: 6 }).catch(() => null),
+          ClubHubAPI.stats().catch(() => null),
+          ClubHubAPI.events({ per_page: 6 }).catch(() => null),
+        ]);
+        const apiClubs = clubsRes?.data;
+        if (apiClubs?.length) {
+          clubs = apiClubs.map(c => ({ name: c.name, color: c.color || '#ff4502', cat: c.category || '' }));
+          renderClubCards();
+        }
+        const s = statsRes?.data;
+        if (s) {
+          rotators = [
+            [String(s.clubs_total ?? 12), 'CLUBS'],
+            [String(s.inscriptions_total ?? 0), 'INSCRIPTIONS'],
+            [String(s.events_upcoming ?? 0), 'ÉVÉNEMENTS À VENIR'],
+            [String(s.events_total ?? 0), 'ÉVÉNEMENTS'],
+          ];
+        }
+        const evts = eventsRes?.data;
+        if (evts?.length) {
+          const items = evts.map(e => `<span>★ ${ClubHub.escapeHtml(e.title)} — ${ClubHub.escapeHtml((e.date || '').slice(0, 10))}</span>`);
+          const marquee = document.getElementById('kiosk-marquee');
+          if (marquee) marquee.innerHTML = [...items, ...items].join('');
+        }
+      } catch (e) { list.innerHTML = backendError; }
+    })();
     let idx = 0;
     setInterval(() => {
       idx = (idx + 1) % rotators.length;
