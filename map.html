@@ -60,7 +60,7 @@ let buildings = [
           id: c.slug || c.id,
           name: c.name,
           room: c.room || '',
-          short: (c.name || '?').substring(0, 2).toUpperCase(),
+          short: ClubHub.initials(c.name),
           cat: c.category || 'culture',
         }));
       }

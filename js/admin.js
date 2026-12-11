@@ -103,7 +103,7 @@
             return `
             <div class="flex items-center gap-3" style="padding: var(--s-3) 0; border-bottom: 1px solid var(--border-subtle);">
               <div class="text-mono" style="width: 24px; color: var(--text-tertiary); font-weight: 800;">#${i + 1}</div>
-              <div class="avatar" style="background: ${clubColor}; color: var(--white);">${clubName.substring(0, 2).toUpperCase()}</div>
+              <div class="avatar" style="background: ${clubColor}; color: var(--white);">${ClubHub.initials(clubName)}</div>
               <div style="flex: 1; min-width: 0;">
                 <div style="font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${ClubHub.escapeHtml(clubName)}</div>
                 <div class="text-mono" style="font-size: 10px; color: var(--text-tertiary); font-weight: 600;">${eventCount} événements</div>
@@ -180,7 +180,7 @@
                   <td><input type="checkbox" class="checkbox club-checkbox" value="${club.id}" /></td>
                   <td>
                     <div class="member-cell">
-                      <div class="avatar" style="background: ${club.color}; color: var(--white);">${(club.name || '').substring(0, 2).toUpperCase()}</div>
+                      <div class="avatar" style="background: ${club.color}; color: var(--white);">${ClubHub.initials(club.name)}</div>
                       <div class="member-info">
                         <strong>${ClubHub.escapeHtml(club.name)}</strong>
                         <span>Depuis ${new Date(club.created_at).getFullYear()}</span>

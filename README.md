@@ -21,6 +21,47 @@
 - **Administration** — gestion des utilisateurs (rôles, club managé, activation, reset), statistiques (séries mensuelles, répartition par filière, classement par points), journal d'audit filtrable et exportable, exports CSV/PDF/ICS/JSON, import CSV (clubs et utilisateurs).
 - **Kiosk & carte** — écran d'accueil temps réel et carte du campus alimentés par l'API.
 
+## Aperçu de l'interface
+
+Captures réelles de l'application (données créées via l'API sur une base vide, aucun contenu fictif) :
+
+| | |
+|---|---|
+| ![Accueil](docs/screenshots/01-landing.png) | ![Annuaire des clubs](docs/screenshots/02-annuaire.png) |
+| ![Page d'un club](docs/screenshots/03-club.png) | ![Événements](docs/screenshots/04-evenements.png) |
+| ![Tableau de bord étudiant](docs/screenshots/05-dashboard.png) | ![Agenda](docs/screenshots/06-agenda.png) |
+| ![Classement](docs/screenshots/07-classement.png) | ![Espace responsable](docs/screenshots/08-manager.png) |
+| ![Suivi des présences](docs/screenshots/09-presences.png) | ![Pilotage administrateur](docs/screenshots/10-admin.png) |
+
+### Choix d'interface
+
+**Direction artistique.** Système néo-brutaliste assumé : bordures noires de 2 px, ombres franches décalées, aplats saturés (orange `#FF4502`, lime `#C2FF01`, mauve `#DCB8FF`) sur fond noir/blanc selon le thème. Justification : identité étudiante immédiatement reconnaissable sans imagerie stock, contraste élevé (lisibilité en amphithéâtre comme en plein jour), et aucune dépendance graphique externe — tout est tenu par le design system CSS (`css/design-system.css`).
+
+**Typographie.** Neue Machina (titres, chiffres KPI) pour le ton éditorial, police système pour le corps (lisibilité des listes denses), monospace pour les données (matricules, dates, codes). Les polices sont auto-hébergées dans `font/` : aucun appel tiers, fonctionnement hors-ligne du front.
+
+**Coque unique par rôle.** La même structure (barre supérieure + barre latérale) sert l'étudiant, le manager et l'admin, avec des entrées adaptées au `role` du compte. Justification : apprentissage nul entre espaces, repérage constant de la navigation, retour visuel immédiat sur l'espace courant (élément actif inversé).
+
+**Hiérarchie par l'action.** Un écran = une action primaire dominante (bouton orange) et au plus trois KPI chiffrés en tête de page. Les chiffres affichés sont toujours ceux de l'API en cours (clubs actifs, événements à venir, taux de présence personnel) — aucun compteur décoratif.
+
+**Densité assumée des back-offices.** Manager et admin utilisent des tableaux et des graphiques sobres plutôt que des cartes marketing : à volume réel, la donnée doit rester scannable (membres, taux de présence moyen, répartition par filière, série mensuelle des inscriptions).
+
+**États explicites.** Chaque page gère chargement, vide (« Aucun club trouvé », « Aucun événement programmé ») et erreur backend (`toast`) au lieu d'un écran blanc — l'utilisateur sait toujours si le problème vient des données ou du serveur.
+
+**Thèmes et accessibilité de base.** Bascule clair/sombre/auto en `localStorage` synchronisée avec le thème du profil, cases à cocher activables au clavier (Entrée/Espace, `role="checkbox"`), focus visibles, et traduction de la coque (navigation) selon la langue choisie dans les paramètres.
+
+### Justification par écran
+
+- **Accueil** — preuve par les données : les compteurs et les « Prochains événements » du hero sont alimentés en direct par `/api/stats` et `/api/events` ; un seul CTA principal (« Se connecter »), le secondaire renvoie à l'annuaire public.
+- **Annuaire** — recherche instantanée + tri + filtres par domaine ; cartes uniformes scannables en diagonale (initiales colorées du club, tags, compteur de membres) et pagination progressive (« Charger plus ») plutôt qu'une page unique interminable.
+- **Page club** — l'identité du club d'abord (couleur dédiée, hero), puis onglets À propos / Événements / Membres pour ne pas mélanger présentation et listes ; l'export CSV des membres est à portée de clic dans l'onglet Membres.
+- **Événements** — jauge de remplissage et badge « Bientôt complet » pour décider sans ouvrir la fiche ; bouton d'inscription unique, état « Inscrit ✓ » quand l'inscription est active, conflits d'horaire signalés par l'API.
+- **Tableau de bord** — trois KPI personnels réels (clubs rejoints, événements à venir, taux de présence calculé depuis les présences) puis les prochains événements ; la carte classement reprend le rang et les points réels du compte.
+- **Agenda** — vue mensuelle alignée sur les mois réels des événements, navigation par mois ; l'export ICS est généré par le backend pour rester cohérent avec les autres exports.
+- **Classement** — podium tabulaire sobre (rang, matricule, filière, points, clubs) : la gamification reste lisible sans artifice, les données viennent de `/api/stats`.
+- **Espace responsable** — vue de pilotage du club managé uniquement : membres actifs, événements, présence moyenne calculée sur les membres réels, graphiques construits depuis les événements et adhésions du club.
+- **Présences** — le code d'événement est affiché en grand (lisible à distance, à projeter) ; la validation par matricule + code personnel couvre les étudiants sans téléphone ; compteurs scans/inscrits/taux synchronisés avec la base, export CSV des présences en un clic.
+- **Administration** — pilotage plateforme : KPI globaux, série des inscriptions sur 12 mois (agrégat serveur), top 5 clubs par membres ; la gouvernance (utilisateurs, audit) est séparée de la simple consultation.
+
 ## Stack
 
 | Couche | Technologie |

@@ -154,6 +154,15 @@
       refresh();
     }
 
+
+    function getEventsForDay(year, month, day) {
+      return agendaEvents.filter(e => {
+        if (!e.date) return false;
+        const dt = new Date(e.date + 'T00:00:00');
+        return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === day;
+      });
+    }
+
     let currentDate = new Date();
     let currentYear = currentDate.getFullYear();
     let currentMonth = currentDate.getMonth();

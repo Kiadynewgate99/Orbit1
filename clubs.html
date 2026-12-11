@@ -146,7 +146,7 @@
         const clubTags = club.tags || [];
         const memberCount = club.members_count || club.members || 0;
         const eventCount = club.events_count || club.events || 0;
-        const initials = clubName.substring(0, 2).toUpperCase();
+        const initials = ClubHub.initials(clubName);
         const domainLabel = CLUBHUB.CLUB_CATEGORIES.find(c => c.id === clubDomain)?.label || clubDomain || '';
         const logo = club.logo || null;
         return `
@@ -224,7 +224,7 @@
         const textColor = (cat) => cat === 'sport' || cat === 'environnement' || cat === 'culture' || cat === 'debats' ? '#000' : '#fff';
         suggestBox.innerHTML = matches.map(c => `
           <a href="club.html?id=${c.slug || c.id}" style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); text-decoration: none; color: var(--text-primary); transition: background 0.15s;" onmouseover="this.style.background='var(--lime-soft)'" onmouseout="this.style.background=''">
-            <div style="width: 32px; height: 32px; border-radius: 4px; background: ${c.color}; color: ${textColor(c.category || c.domain)}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11px;">${c.name.substring(0, 2).toUpperCase()}</div>
+            <div style="width: 32px; height: 32px; border-radius: 4px; background: ${c.color}; color: ${textColor(c.category || c.domain)}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11px;">${ClubHub.initials(c.name)}</div>
             <div style="flex: 1; min-width: 0;">
               <div style="font-weight: 700; font-size: 13px;">${ClubHub.escapeHtml(c.name)}</div>
               <div style="font-size: 11px; color: var(--text-tertiary); font-family: var(--font-mono);">${(c.category || c.domain || '').toUpperCase()} · ${c.members_count || c.members || 0} membres</div>

@@ -89,7 +89,7 @@
     list.innerHTML = '<div class="kiosk-club-card">Chargement…</div>';
     const renderClubCards = () => { list.innerHTML = clubs.length ? clubs.map(c => `
       <div class="kiosk-club-card">
-        <div class="kc-icon" style="background: ${c.color}; color: ${c.cat==='sport' || c.cat==='environnement' || c.cat==='culture' || c.cat==='debats' ? '#000' : '#fff'};">${c.short || (c.name || '?').substring(0, 2).toUpperCase()}</div>
+        <div class="kc-icon" style="background: ${c.color}; color: ${c.cat==='sport' || c.cat==='environnement' || c.cat==='culture' || c.cat==='debats' ? '#000' : '#fff'};">${c.short || ClubHub.initials(c.name)}</div>
         <div>
           <div style="font-size: 22px; font-weight: 800;">${ClubHub.escapeHtml(c.name)}</div>
           <div class="text-mono" style="font-size: 12px; opacity: 0.6;">${ClubHub.escapeHtml((c.category || c.cat || '').toUpperCase())}</div>

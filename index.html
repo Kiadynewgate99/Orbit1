@@ -98,8 +98,7 @@
                   <div class="hero-panel-stat-label">Membres actifs</div>
                   <div class="hero-panel-stat-value" id="hero-members">—</div>
                 </div>
-                <span class="badge badge-lime">+18%</span>
-              </div>
+                </div>
               <div class="hero-panel-stats-row">
                 <div class="hero-panel-stat-light">
                   <div class="hero-panel-stat-light-label">Événements</div>
@@ -505,7 +504,7 @@
           id: c.slug || c.id, name: c.name, color: c.color || '#ff4502',
           category: c.category, description: c.short_desc || '', tags: c.tags || [],
           members: c.members_count || 0, events: c.events_count || 0,
-          icon: (c.name || '?').substring(0, 2).toUpperCase(),
+          icon: ClubHub.initials(c.name),
         }));
       }
       const s = statsRes?.data;

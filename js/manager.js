@@ -60,7 +60,7 @@
         joined: m.joined_at ? m.joined_at.split('T')[0] : new Date().toISOString().split('T')[0],
         attendance: (m.presence_rate != null ? m.presence_rate : 0),
         role: m.role_in_club === 'president' ? 'Président' : m.role_in_club === 'bureau' ? 'Bureau' : 'Membre',
-        status: m.status === 'active' ? 'active' : 'inactive',
+        status: 'active', // club_members ne renvoie que les inscriptions actives
         presence: (m.events_present || 0) > 0,
       })) : [];
 
@@ -98,7 +98,7 @@
     const renderOverview = () => `
       <div class="club-banner">
         <div class="flex items-center gap-4" style="flex-wrap: wrap;">
-          <div class="avatar avatar-xl" style="background: ${myClub.color}; color: var(--white); width: 64px; height: 64px; font-size: 20px;">${myClub.name.substring(0, 2).toUpperCase()}</div>
+          <div class="avatar avatar-xl" style="background: ${myClub.color}; color: var(--white); width: 64px; height: 64px; font-size: 20px;">${ClubHub.initials(myClub.name)}</div>
           <div style="flex: 1; min-width: 240px;">
             <div class="text-mono" style="font-size: 11px; color: var(--lime); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700;">CLUB GÉRÉ</div>
             <h2 style="font-size: var(--fs-2xl); margin: 4px 0;">${myClub.name}</h2>
@@ -179,10 +179,86 @@
       </div>
     `;
 
+    const renderMembers = () => `
+      <div class="card">
+        <div class="flex items-center justify-between" style="flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-4);">
+          <div>
+            <strong style="font-size: var(--fs-lg);">${activeMembers} membres actifs</strong>
+            <span class="text-muted" style="font-size: var(--fs-sm);"> sur ${members.length} au total</span>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn btn-secondary btn-sm" onclick="exportMembersCSV()">↓ Exporter CSV</button>
+            <button class="btn btn-orange btn-sm" onclick="openAddMemberModal()">+ Ajouter un membre</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-input toolbar-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input type="text" id="member-search" placeholder="Rechercher un membre..." oninput="filterMembers()" />
+          </div>
+          <select class="select" id="member-role" style="max-width: 160px;" onchange="filterMembers()">
+            <option value="all">Tous les roles</option>
+            <option value="President">President</option>
+            <option value="Bureau">Bureau</option>
+            <option value="Membre">Membre</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" class="checkbox" /></th>
+                <th>Membre</th>
+                <th>Filiere / Niveau</th>
+                <th>Rejoint le</th>
+                <th>Presentation</th>
+                <th>Role</th>
+                <th>Statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="members-tbody">
+              ${members.map(m => `
+                <tr data-role="${m.role}" data-name="${m.name.toLowerCase()}">
+                  <td><input type="checkbox" class="checkbox" /></td>
+                  <td>
+                    <div class="member-cell">
+                      <div class="avatar" style="background: ${myClub.color}; color: var(--white);">${m.avatar}</div>
+                      <div class="member-info">
+                        <strong>${m.name}</strong>
+                        <span>${m.matricule}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${m.filiere} · ${m.niveau}</td>
+                  <td><span class="text-mono" style="font-size: var(--fs-xs); font-weight: 600;">${m.joined}</span></td>
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <div class="progress" style="width: 80px; height: 6px;">
+                        <div class="progress-bar" style="width: ${m.attendance}%; background: var(--orange);"></div>
+                      </div>
+                      <span class="text-mono" style="font-size: var(--fs-xs); font-weight: 600;">${m.attendance}%</span>
+                    </div>
+                  </td>
+                  <td><span class="badge ${m.role === 'Bureau' || m.role === 'President' ? 'badge-orange' : ''}">${m.role}</span></td>
+                  <td>${m.status === 'active' ? '<span class="badge badge-lime">Actif</span>' : '<span class="badge" style="background: var(--orange); color: var(--white);">Inactif</span>'}</td>
+                  <td>
+                    <button class="btn-icon" onclick="viewMember('${m.id}')">${CLUBHUB.ICONS.eye.replace('<svg ', '<svg width="14" height="14" ')}</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
     const renderAttendance = () => `
       <div class="grid grid-2" style="gap: var(--s-5);">
         <div class="card" style="text-align: center;">
-          <h3 style="font-size: var(--fs-lg); font-weight: 800; margin-bottom: var(--s-2);">QR Code - ${ClubHub.escapeHtml(apiEvents[0]?.title || 'Dernier événement')}</h3>
+          <h3 style="font-size: var(--fs-lg); font-weight: 800; margin-bottom: var(--s-2);">Code de présence — ${ClubHub.escapeHtml(apiEvents[0]?.title || 'Dernier événement')}</h3>
           <p class="text-muted" style="margin-bottom: var(--s-4); font-size: var(--fs-sm);">Chaque étudiant inscrit reçoit un code personnel (bouton « Actualiser ») : saisissez matricule + code ci-dessous pour valider sa présence sans téléphone.</p>
           <div id="qr-display" style="display: inline-block; padding: var(--s-6); background: var(--bg-elev-1); border: 4px solid var(--black); border-radius: var(--r-md); box-shadow: 8px 8px 0 var(--orange); min-width: 260px;">
             <div style="font-size: var(--fs-2xl); font-weight: 900; font-family: var(--font-mono); letter-spacing: 0.08em;" id="event-code-value">—</div>
@@ -211,7 +287,7 @@
 
         <div class="card">
           <h3 style="font-size: var(--fs-lg); font-weight: 800; margin-bottom: var(--s-2);">Presents en temps reel</h3>
-          <p class="text-muted" style="margin-bottom: var(--s-4); font-size: var(--fs-sm);">Mise a jour automatique a chaque scan QR.</p>
+          <p class="text-muted" style="margin-bottom: var(--s-4); font-size: var(--fs-sm);">Mise à jour à chaque validation de présence.</p>
           <div class="attendance-grid" id="presence-list" style="max-height: 480px; overflow-y: auto;">
             ${members.slice(0, 20).map((m, i) => `
               <div class="attendance-card" data-member="${m.matricule}" data-user-id="${m.id}">

@@ -42,9 +42,7 @@ $out['by_filiere'] = db()->query('
     ORDER BY n DESC
 ')->fetchAll();
 
-if (!$u) {
-    // Anonyme : agregats publics seulement (pas de classement nominatif)
-    // Inscriptions par mois (12 derniers mois, pour les graphiques admin)
+// Inscriptions par mois (12 derniers mois, pour les graphiques admin) — agregat public
 $out['inscriptions_by_month'] = db()->query("
     SELECT DATE_FORMAT(joined_at, '%Y-%m') AS mois, COUNT(*) AS n
     FROM inscriptions
@@ -52,7 +50,9 @@ $out['inscriptions_by_month'] = db()->query("
     GROUP BY mois ORDER BY mois ASC
 ")->fetchAll();
 
-json_ok($out);
+if (!$u) {
+    // Anonyme : agregats publics seulement (pas de classement nominatif)
+    json_ok($out);
 }
 
 

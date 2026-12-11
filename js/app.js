@@ -71,6 +71,9 @@
   // Echappe les valeurs issues de l'API/BDD avant interpolation dans innerHTML (anti-XSS stocke).
   const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Initiales d'un nom (Club Informatique -> CI) plutot que les 2 premieres lettres.
+  const initials = (name) => String(name || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+
   const hideLoader = () => {
     const loader = $('.page-loader');
     if (loader) setTimeout(() => loader.classList.add('hidden'), 200);
@@ -212,7 +215,7 @@
         { id: 'clubs', label: 'Mes clubs', icon: 'layers', href: 'dashboard.html?tab=clubs' },
         { id: 'events', label: 'Mes événements', icon: 'calendar', href: 'dashboard.html?tab=events' },
         { id: 'agenda', label: 'Mon agenda', icon: 'clock', href: 'agenda.html' },
-        { id: 'notifications', label: 'Notifications', icon: 'bell', href: 'notifications.html', count: 3 },
+        { id: 'notifications', label: 'Notifications', icon: 'bell', href: 'notifications.html' },
         { section: 'COMPTE' },
         { id: 'profile', label: 'Mon profil', icon: 'user', href: 'profile.html' },
         { id: 'settings', label: 'Paramètres', icon: 'settings', href: 'settings.html' },
@@ -220,7 +223,7 @@
       manager: [
         { section: 'GESTION' },
         { id: 'overview', label: 'Vue d\'ensemble', icon: 'home', href: 'manager.html' },
-        { id: 'members', label: 'Membres', icon: 'users', href: 'manager.html?tab=members', count: 30 },
+        { id: 'members', label: 'Membres', icon: 'users', href: 'manager.html?tab=members' },
         { id: 'events', label: 'Événements', icon: 'calendar', href: 'manager.html?tab=events' },
         { id: 'attendance', label: 'Présences', icon: 'check', href: 'manager.html?tab=attendance' },
         { id: 'comms', label: 'Communications', icon: 'mail', href: 'manager.html?tab=comms' },
@@ -233,7 +236,7 @@
       admin: [
         { section: 'PILOTAGE' },
         { id: 'overview', label: 'Vue d\'ensemble', icon: 'home', href: 'admin.html' },
-        { id: 'clubs', label: 'Tous les clubs', icon: 'layers', href: 'admin.html?tab=clubs', count: 12 },
+        { id: 'clubs', label: 'Tous les clubs', icon: 'layers', href: 'admin.html?tab=clubs' },
         { id: 'users', label: 'Utilisateurs', icon: 'users', href: 'admin.html?tab=users' },
         { id: 'events', label: 'Événements', icon: 'calendar', href: 'admin.html?tab=events' },
         { section: 'GOUVERNANCE' },
@@ -413,7 +416,7 @@
   window.CLUBHUB = window.ClubHub = Object.assign(window.ClubHub || {}, {
     $, $$, icon, hideLoader, toast, confirm, formatDate, Auth, escapeHtml,
     renderNavbar, renderSidebar, renderShell, setupReveal,
-    Theme, NotifBadge, ICONS, STORAGE, CLUB_CATEGORIES, refreshSession, applyChromeLang, enhanceCheckboxes,
+    Theme, NotifBadge, ICONS, STORAGE, CLUB_CATEGORIES, refreshSession, applyChromeLang, enhanceCheckboxes, initials,
   });
 
   // init theme au plus tot

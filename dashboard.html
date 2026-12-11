@@ -83,6 +83,12 @@
         allEvents = [];
         ClubHub.toast('Erreur', 'Impossible de charger le tableau de bord (backend indisponible).', 'error');
       }
+      stats = {
+        clubs: myClubs().length || 0,
+        events: myEvents().length || 0,
+        attendance: meData?.attendance_rate ?? '—',
+        points: meData?.points ?? 0,
+      };
       render();
     }
 
@@ -90,7 +96,7 @@
     const myEvents = () => allEvents.filter(e => new Date(e.date) > new Date());
     const upcomingEvents = () => allEvents.filter(e => new Date(e.date) > new Date()).slice(0, 4);
 
-    const stats = {
+    let stats = {
       clubs: myClubs().length || 0,
       events: myEvents().length || 0,
       attendance: meData?.attendance_rate ?? '—',
@@ -273,7 +279,7 @@
               <span>◉</span>
             </div>
             <div class="club-card-body">
-              <div class="club-card-icon" style="background: ${club.color};">${club.name.substring(0, 2).toUpperCase()}</div>
+              <div class="club-card-icon" style="background: ${club.color};">${ClubHub.initials(club.name)}</div>
               <div class="club-card-name">${ClubHub.escapeHtml(club.name)}</div>
               <div class="club-card-domain">${ClubHub.escapeHtml(domainLabel)}</div>
               <div class="club-card-desc">${club.short_desc || club.description || ''}</div>
@@ -302,7 +308,7 @@
           return `
           <div class="card">
             <div class="flex items-center gap-3" style="margin-bottom: var(--s-3);">
-              <div class="avatar avatar-lg" style="background: ${club.color}; color: var(--white);">${club.name.substring(0, 2).toUpperCase()}</div>
+              <div class="avatar avatar-lg" style="background: ${club.color}; color: var(--white);">${ClubHub.initials(club.name)}</div>
               <div style="flex: 1;">
                 <strong style="font-size: var(--fs-lg); display: block;">${ClubHub.escapeHtml(club.name)}</strong>
                 <div class="text-mono" style="font-size: 10px; color: var(--orange); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700;">${ClubHub.escapeHtml(domainLabel)}</div>

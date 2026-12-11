@@ -116,9 +116,9 @@ const params = new URLSearchParams(window.location.search);
 
     function getClubLogoHTML() {
       if (club.logo) {
-        return `<img src="${club.logo}" alt="Logo" class="club-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><div class="club-hero-icon" style="background: ${club.color}; display: none;">${club.name.substring(0, 2).toUpperCase()}</div>`;
+        return `<img src="${club.logo}" alt="Logo" class="club-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><div class="club-hero-icon" style="background: ${club.color}; display: none;">${ClubHub.initials(club.name)}</div>`;
       }
-      return `<div class="club-hero-icon" style="background: ${club.color};">${club.name.substring(0, 2).toUpperCase()}</div>`;
+      return `<div class="club-hero-icon" style="background: ${club.color};">${ClubHub.initials(club.name)}</div>`;
     }
 
     function render() {
@@ -238,7 +238,7 @@ const params = new URLSearchParams(window.location.search);
                 ${allMembers.length ? `
                   <div class="flex flex-col gap-2">
                     ${allMembers.map(m => `
-                      <div class="member-row" data-name="${m.name.toLowerCase()}" data-matricule="${m.matricule.toLowerCase()}">
+                      <div class="member-row" data-name="${ClubHub.escapeHtml((m.name || '').toLowerCase())}" data-matricule="${ClubHub.escapeHtml((m.matricule || '').toLowerCase())}">
                         <div class="avatar" style="background: ${club.color}; color: var(--white);">${(m.avatar || m.name || '?').substring(0,2).toUpperCase()}</div>
                         <div class="member-info">
                           <div class="member-name">${ClubHub.escapeHtml(m.name)} <span class="text-mono" style="font-size: 10px; color: var(--text-tertiary);">${m.matricule || ''}</span></div>

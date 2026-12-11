@@ -46,7 +46,7 @@ function clubs_read($id): void {
         if (!$c) json_err('Club introuvable', 404);
         $c['tags'] = json_decode($c['tags'] ?? '[]', true);
         $c['members_count'] = (int)db()->query('SELECT COUNT(*) FROM inscriptions WHERE club_id = ' . (int)$c['id'] . ' AND status = "active"')->fetchColumn();
-        $memStmt = db()->prepare('SELECT u.id, u.name, u.avatar, u.filiere, i.role_in_club, i.joined_at FROM inscriptions i JOIN users u ON u.id = i.user_id WHERE i.club_id = ? AND i.status = "active" ORDER BY FIELD(i.role_in_club, "president","bureau","member"), u.name ASC');
+        $memStmt = db()->prepare('SELECT u.id, u.name, u.matricule, u.avatar, u.filiere, i.role_in_club, i.joined_at FROM inscriptions i JOIN users u ON u.id = i.user_id WHERE i.club_id = ? AND i.status = "active" ORDER BY FIELD(i.role_in_club, "president","bureau","member"), u.name ASC');
         $memStmt->execute([(int)$c['id']]);
         $c['members'] = $memStmt->fetchAll();
         json_ok($c);
